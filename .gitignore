@@ -1,0 +1,6 @@
+.env
+*.log
+**/target/
+.venv/
+__pycache__/
+*.py[cod]
