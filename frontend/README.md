@@ -1,6 +1,6 @@
 # WerkMonitor dashboard
 
-The React and TypeScript dashboard displays the latest readings for the demo blood refrigerator (`BBR-001`). It fetches the Spring Boot API every five seconds and shows the most recent temperature, door status, and measurement history.
+The React and TypeScript dashboard lists registered equipment and renders measurements from each machine's generic measurement payload. The selected machine's readings refresh every five seconds; numeric measurements can be viewed in a small ECharts trend chart. The chart imports only the line series, axes, tooltip, and SVG renderer it uses, and is loaded separately from the initial dashboard code.
 
 ## Run locally
 
