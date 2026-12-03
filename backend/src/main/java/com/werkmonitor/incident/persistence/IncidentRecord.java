@@ -1,0 +1,21 @@
+package com.werkmonitor.incident.persistence;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public record IncidentRecord(
+        UUID id,
+        String ruleName,
+        String metricKey,
+        String operator,
+        double thresholdValue,
+        String unit,
+        String severity,
+        String status,
+        double triggerValue,
+        double latestValue,
+        Instant openedAt,
+        Instant updatedAt,
+        Instant resolvedAt
+) {
+}

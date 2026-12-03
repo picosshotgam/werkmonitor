@@ -1,6 +1,7 @@
 package com.werkmonitor.equipment.api;
 
 import com.werkmonitor.equipment.application.EquipmentService;
+import com.werkmonitor.equipment.api.EquipmentOverviewResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +26,11 @@ public class EquipmentController {
     @GetMapping
     public List<EquipmentResponse> listEquipment() {
         return equipmentService.listEquipment();
+    }
+
+    @GetMapping("/overview")
+    public List<EquipmentOverviewResponse> equipmentOverview() {
+        return equipmentService.getOverview();
     }
 
     @PostMapping

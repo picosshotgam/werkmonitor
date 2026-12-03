@@ -2,9 +2,12 @@ package com.werkmonitor.measurement.application;
 
 import com.werkmonitor.measurement.api.MeasurementIntakeResponse;
 import com.werkmonitor.measurement.api.MeasurementRequest;
+import com.werkmonitor.measurement.api.MeasurementResponse;
 import com.werkmonitor.measurement.api.MeasurementRequest.MetricValue;
 import com.werkmonitor.measurement.persistence.MeasurementRepository;
+import com.werkmonitor.incident.application.IncidentDetectionService;
 import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -18,14 +21,20 @@ import java.util.UUID;
 public class MeasurementIntakeService {
 
     private final MeasurementRepository measurementRepository;
+    private final IncidentDetectionService incidentDetectionService;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     public MeasurementIntakeService(
             MeasurementRepository measurementRepository,
-            ObjectMapper objectMapper
+            IncidentDetectionService incidentDetectionService,
+            ObjectMapper objectMapper,
+            ApplicationEventPublisher applicationEventPublisher
     ) {
         this.measurementRepository = measurementRepository;
+        this.incidentDetectionService = incidentDetectionService;
         this.objectMapper = objectMapper;
+        this.applicationEventPublisher = applicationEventPublisher;
     }
 
     @Transactional
@@ -70,6 +79,18 @@ public class MeasurementIntakeService {
                     "This machine sequence number has already been received."
             );
         }
+
+        incidentDetectionService.evaluate(machineId, request.measuredAt(), request.measurements());
+
+        MeasurementResponse measurementResponse = new MeasurementResponse(
+                measurementId,
+                machineId,
+                request.sequenceNumber(),
+                request.measuredAt(),
+                receivedAt,
+                objectMapper.valueToTree(request.measurements())
+        );
+        applicationEventPublisher.publishEvent(new MeasurementStoredEvent(measurementResponse));
 
         return new MeasurementIntakeResponse(
                 measurementId,

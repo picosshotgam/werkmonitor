@@ -17,6 +17,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--host", default="127.0.0.1", help="Interface to bind (default: loopback only).")
     parser.add_argument("--port", type=int, default=15020, help="Modbus TCP port (default: 15020).")
     parser.add_argument("--update-seconds", type=float, default=1.0, help="Simulator update interval.")
+    parser.add_argument(
+        "--scenario",
+        choices=("normal", "warm-excursion"),
+        default="normal",
+        help="Data pattern to simulate (default: normal).",
+    )
     return parser.parse_args()
 
 
@@ -77,13 +83,21 @@ def build_device(state: dict[str, int | bool]) -> SimDevice:
     )
 
 
-async def update_environment(state: dict[str, int | bool], interval: float) -> None:
+async def update_environment(
+    state: dict[str, int | bool],
+    interval: float,
+    scenario: str,
+) -> None:
     started_at = time.monotonic()
     while True:
         elapsed = time.monotonic() - started_at
-        slow_temperature_drift = math.sin(elapsed / 45.0) * 0.2
-        sensor_noise = random.uniform(-0.05, 0.05)
-        temperature_c = 4.0 + slow_temperature_drift + sensor_noise
+        warm_excursion_active = scenario == "warm-excursion" and elapsed % 90.0 < 30.0
+        if warm_excursion_active:
+            temperature_c = 6.0 + random.uniform(-0.05, 0.05)
+        else:
+            slow_temperature_drift = math.sin(elapsed / 45.0) * 0.2
+            sensor_noise = random.uniform(-0.05, 0.05)
+            temperature_c = 4.0 + slow_temperature_drift + sensor_noise
         door_open = 20.0 <= elapsed % 60.0 < 30.0
 
         state["temperature_tenths_c"] = round(temperature_c * 10)
@@ -106,11 +120,11 @@ async def run() -> None:
     state: dict[str, int | bool] = {"temperature_tenths_c": 40, "door_open": False}
     device = build_device(state)
     server = ModbusTcpServer(device, address=(args.host, args.port))
-    updater = asyncio.create_task(update_environment(state, args.update_seconds))
+    updater = asyncio.create_task(update_environment(state, args.update_seconds, args.scenario))
 
     print(
         f"Modbus simulator listening on {args.host}:{args.port} "
-        "(device ID 1). Press Ctrl+C to stop.",
+        f"(device ID 1, scenario: {args.scenario}). Press Ctrl+C to stop.",
         flush=True,
     )
     try:
