@@ -1,7 +1,10 @@
 package com.werkmonitor.incident.application;
 
+import com.werkmonitor.incident.api.AlertResponse;
+import com.werkmonitor.incident.api.IncidentEventResponse;
 import com.werkmonitor.incident.api.IncidentResponse;
 import com.werkmonitor.incident.api.IncidentRuleResponse;
+import com.werkmonitor.incident.persistence.AlertRecord;
 import com.werkmonitor.incident.persistence.IncidentRecord;
 import com.werkmonitor.incident.persistence.IncidentRepository;
 import com.werkmonitor.incident.persistence.IncidentRule;
@@ -11,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
 @Service
 public class IncidentQueryService {
@@ -46,6 +51,71 @@ public class IncidentQueryService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<AlertResponse> listAlerts(String status, int limit) {
+        if (limit < 1 || limit > MAX_LIMIT) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Limit must be between 1 and " + MAX_LIMIT + "."
+            );
+        }
+
+        IncidentRepository.AlertFilter filter;
+        try {
+            filter = IncidentRepository.AlertFilter.valueOf(status.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status must be ACTIVE, OPEN or ALL.");
+        }
+
+        return incidentRepository.findRecentAlerts(filter, limit).stream()
+                .map(IncidentQueryService::toAlertResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<IncidentEventResponse> listEvents(UUID incidentId) {
+        if (!incidentRepository.incidentExists(incidentId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Incident not found.");
+        }
+        return incidentRepository.findEvents(incidentId).stream()
+                .map(event -> new IncidentEventResponse(
+                        event.id(),
+                        event.eventType(),
+                        event.occurredAt(),
+                        event.recordedAt(),
+                        event.actor(),
+                        event.value(),
+                        event.comment()
+                ))
+                .toList();
+    }
+
+    static AlertResponse toAlertResponse(AlertRecord alert) {
+        IncidentRecord incident = alert.incident();
+        return new AlertResponse(
+                incident.id(),
+                alert.machineId(),
+                alert.machineDisplayName(),
+                incident.ruleName(),
+                incident.metricKey(),
+                incident.operator(),
+                incident.thresholdValue(),
+                incident.unit(),
+                incident.severity(),
+                incident.status(),
+                incident.triggerValue(),
+                incident.latestValue(),
+                incident.peakValue(),
+                incident.conditionStartedAt(),
+                incident.openedAt(),
+                incident.updatedAt(),
+                incident.resolvedAt(),
+                incident.acknowledgedAt(),
+                incident.acknowledgedBy(),
+                incident.acknowledgementComment()
+        );
+    }
+
     private void requireRegisteredMachine(String machineId) {
         if (!incidentRepository.machineExists(machineId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Machine is not registered.");
@@ -60,7 +130,10 @@ public class IncidentQueryService {
                 rule.operator(),
                 rule.thresholdValue(),
                 rule.unit(),
-                rule.severity()
+                rule.severity(),
+                rule.alarmDelaySeconds(),
+                rule.clearDelaySeconds(),
+                rule.deadband()
         );
     }
 
@@ -76,9 +149,14 @@ public class IncidentQueryService {
                 incident.status(),
                 incident.triggerValue(),
                 incident.latestValue(),
+                incident.peakValue(),
+                incident.conditionStartedAt(),
                 incident.openedAt(),
                 incident.updatedAt(),
-                incident.resolvedAt()
+                incident.resolvedAt(),
+                incident.acknowledgedAt(),
+                incident.acknowledgedBy(),
+                incident.acknowledgementComment()
         );
     }
 }

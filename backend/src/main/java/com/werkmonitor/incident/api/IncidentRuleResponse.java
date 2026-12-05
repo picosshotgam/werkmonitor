@@ -9,6 +9,9 @@ public record IncidentRuleResponse(
         String operator,
         double thresholdValue,
         String unit,
-        String severity
+        String severity,
+        int alarmDelaySeconds,
+        int clearDelaySeconds,
+        double deadband
 ) {
 }

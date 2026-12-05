@@ -1,0 +1,59 @@
+package com.werkmonitor.incident.api;
+
+import com.werkmonitor.incident.application.IncidentAcknowledgementService;
+import com.werkmonitor.incident.application.IncidentQueryService;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/incidents")
+public class AlertController {
+
+    private final IncidentQueryService incidentQueryService;
+    private final IncidentAcknowledgementService acknowledgementService;
+
+    public AlertController(
+            IncidentQueryService incidentQueryService,
+            IncidentAcknowledgementService acknowledgementService
+    ) {
+        this.incidentQueryService = incidentQueryService;
+        this.acknowledgementService = acknowledgementService;
+    }
+
+    /**
+     * Incidents across all machines: active first, then unacknowledged, then newest first.
+     *
+     * @param status {@code ACTIVE} (still outside the limit), {@code OPEN} (active or not yet
+     *               acknowledged) or {@code ALL}
+     */
+    @GetMapping
+    public List<AlertResponse> listAlerts(
+            @RequestParam(name = "status", defaultValue = "ACTIVE") String status,
+            @RequestParam(name = "limit", defaultValue = "20") int limit
+    ) {
+        return incidentQueryService.listAlerts(status, limit);
+    }
+
+    @PostMapping("/{incidentId}/acknowledge")
+    public AlertResponse acknowledge(
+            @PathVariable("incidentId") UUID incidentId,
+            @Valid @RequestBody AcknowledgeRequest request
+    ) {
+        return acknowledgementService.acknowledge(incidentId, request.acknowledgedBy(), request.comment());
+    }
+
+    /** The incident's audit trail, oldest first. */
+    @GetMapping("/{incidentId}/events")
+    public List<IncidentEventResponse> listEvents(@PathVariable("incidentId") UUID incidentId) {
+        return incidentQueryService.listEvents(incidentId);
+    }
+}

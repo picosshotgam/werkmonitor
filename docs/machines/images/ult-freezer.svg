@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460" font-family="Arial, Helvetica, sans-serif" font-size="13">
+  <title>Ultra-low temperature freezer: how it works and where the sensors are</title>
+  <defs>
+    <marker id="arrowHot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b45f06"/>
+    </marker>
+    <marker id="arrowCold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f6fa3"/>
+    </marker>
+  </defs>
+  <rect width="760" height="460" fill="#ffffff"/>
+  <text x="24" y="32" font-size="18" font-weight="bold" fill="#163b56">Ultra-low temperature (ULT) freezer (−80 °C)</text>
+  <text x="24" y="52" fill="#4e6170">Two refrigeration stages in series (cascade) reach temperatures one stage cannot.</text>
+
+  <!-- Cabinet with thick insulation -->
+  <rect x="40" y="72" width="300" height="360" rx="6" fill="#dfe6ec" stroke="#1d4c6d" stroke-width="2"/>
+  <rect x="58" y="92" width="264" height="214" fill="#c9d6e0" stroke="#7d93a5"/>
+  <text x="66" y="88" font-size="10" fill="#4e6170">thick vacuum / foam insulation</text>
+  <rect x="78" y="110" width="224" height="178" fill="#ffffff" stroke="#1f6fa3" stroke-width="2"/>
+  <!-- Inner doors / racks -->
+  <line x1="78" y1="154" x2="302" y2="154" stroke="#7d93a5" stroke-width="2"/>
+  <line x1="78" y1="198" x2="302" y2="198" stroke="#7d93a5" stroke-width="2"/>
+  <line x1="78" y1="242" x2="302" y2="242" stroke="#7d93a5" stroke-width="2"/>
+  <g fill="#e3eef6" stroke="#1f6fa3">
+    <rect x="92" y="122" width="40" height="28"/><rect x="138" y="122" width="40" height="28"/><rect x="184" y="122" width="40" height="28"/>
+    <rect x="92" y="166" width="40" height="28"/><rect x="138" y="166" width="40" height="28"/>
+    <rect x="92" y="210" width="40" height="28"/><rect x="138" y="210" width="40" height="28"/><rect x="184" y="210" width="40" height="28"/>
+  </g>
+  <text x="92" y="262" font-size="11" fill="#4e6170">Sample boxes behind inner doors</text>
+  <!-- Evaporator coils in the walls -->
+  <path d="M70 112 v170 M310 112 v170" stroke="#1f6fa3" stroke-width="3" stroke-dasharray="8 4"/>
+  <text x="96" y="282" font-size="10" fill="#1f6fa3">stage-2 evaporator coils in the walls</text>
+  <!-- Chamber probe -->
+  <line x1="262" y1="160" x2="262" y2="190" stroke="#163b56" stroke-width="2"/>
+  <circle cx="262" cy="190" r="3.5" fill="#163b56"/>
+  <!-- Door switch -->
+  <rect x="330" y="120" width="10" height="26" fill="#163b56"/>
+
+  <!-- Cascade machine room -->
+  <rect x="58" y="318" width="264" height="104" fill="#eef2f5" stroke="#7d93a5"/>
+  <circle cx="100" cy="370" r="20" fill="#ffffff" stroke="#b45f06" stroke-width="2"/>
+  <text x="85" y="374" font-size="10" fill="#b45f06">Stage 1</text>
+  <circle cx="196" cy="370" r="20" fill="#ffffff" stroke="#1f6fa3" stroke-width="2"/>
+  <text x="181" y="374" font-size="10" fill="#1f6fa3">Stage 2</text>
+  <rect x="132" y="358" width="30" height="24" fill="#ffffff" stroke="#163b56"/>
+  <text x="126" y="398" font-size="9" fill="#163b56">cascade HX</text>
+  <rect x="234" y="340" width="74" height="40" fill="#ffffff" stroke="#b45f06" stroke-width="1.5"/>
+  <path d="M240 348 h62 M240 356 h62 M240 364 h62 M240 372 h62" stroke="#b45f06"/>
+  <text x="240" y="394" font-size="10" fill="#b45f06">Condenser + filter</text>
+  <path d="M312 400 C 340 410, 350 410, 372 410" fill="none" stroke="#b45f06" stroke-width="1.6" marker-end="url(#arrowHot)"/>
+  <path d="M196 350 C 196 320, 196 300, 196 292" fill="none" stroke="#1f6fa3" stroke-width="1.6" marker-end="url(#arrowCold)"/>
+  <!-- Battery -->
+  <rect x="80" y="400" width="34" height="14" rx="2" fill="#ffffff" stroke="#2f7a36"/>
+  <rect x="83" y="403" width="22" height="8" fill="#2f7a36"/>
+
+  <g font-size="12" font-weight="bold" fill="#ffffff">
+    <circle cx="282" cy="176" r="11" fill="#b45f06"/><text x="278" y="180">1</text>
+    <circle cx="352" cy="86" r="11" fill="#b45f06"/><text x="348" y="90">2</text>
+    <circle cx="352" cy="133" r="11" fill="#b45f06"/><text x="348" y="137">3</text>
+    <circle cx="148" cy="340" r="11" fill="#b45f06"/><text x="144" y="344">4</text>
+    <circle cx="272" cy="330" r="11" fill="#b45f06"/><text x="268" y="334">5</text>
+    <circle cx="130" cy="408" r="11" fill="#b45f06"/><text x="126" y="412">6</text>
+  </g>
+
+  <g fill="#1f3344">
+    <text x="390" y="92" font-weight="bold" font-size="14">What is measured</text>
+    <text x="390" y="122"><tspan font-weight="bold">1</tspan>  Chamber (cabinet) temperature (main value)</text>
+    <text x="390" y="149"><tspan font-weight="bold">2</tspan>  Setpoint and room temperature</text>
+    <text x="390" y="176"><tspan font-weight="bold">3</tspan>  Outer door: open / closed, open duration</text>
+    <text x="390" y="203"><tspan font-weight="bold">4</tspan>  Compressor states (stage 1 and stage 2)</text>
+    <text x="390" y="230"><tspan font-weight="bold">5</tspan>  Condenser temperature / dirty filter</text>
+    <text x="390" y="257"><tspan font-weight="bold">6</tspan>  Mains power, alarm battery, backup cooling</text>
+    <text x="390" y="299" font-weight="bold" font-size="14">Cascade cycle</text>
+    <text x="390" y="325">Stage 1 cools to about −30 °C and dumps heat</text>
+    <text x="390" y="342">into the room. In the cascade heat exchanger it</text>
+    <text x="390" y="359">cools stage 2, whose refrigerant can then boil at</text>
+    <text x="390" y="376">about −90 °C in the wall coils. Hot rooms and a</text>
+    <text x="390" y="393">dirty condenser filter make both stages work</text>
+    <text x="390" y="410">harder; that is why room temperature matters.</text>
+  </g>
+</svg>

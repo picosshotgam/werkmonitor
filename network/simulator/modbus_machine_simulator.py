@@ -1,4 +1,18 @@
-"""Loopback Modbus TCP simulator for a blood refrigerator."""
+"""Loopback Modbus TCP simulator for a blood refrigerator.
+
+Register map (zero-based addresses, device ID 1):
+
+Input registers (function code 4, signed 16-bit):
+    0  internal temperature, tenths of °C
+    1  temperature setpoint, tenths of °C
+    2  ambient (room) temperature, tenths of °C
+    3  backup battery level, percent
+
+Coils (function code 1):
+    0  door open
+    1  compressor running
+    2  mains power present (0 means the unit runs on its backup battery)
+"""
 
 from __future__ import annotations
 
@@ -11,6 +25,18 @@ import time
 from pymodbus.server import ModbusTcpServer
 from pymodbus.simulator import DataType, SimData, SimDevice
 
+INPUT_REGISTER_KEYS = (
+    "temperature_tenths_c",
+    "setpoint_tenths_c",
+    "ambient_tenths_c",
+    "battery_percent",
+)
+COIL_KEYS = ("door_open", "compressor_running", "mains_power")
+
+SETPOINT_C = 4.0
+CYCLE_SECONDS = 120.0
+EXCURSION_SECONDS = 45.0
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Simulate a blood refrigerator over Modbus TCP.")
@@ -19,7 +45,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--update-seconds", type=float, default=1.0, help="Simulator update interval.")
     parser.add_argument(
         "--scenario",
-        choices=("normal", "warm-excursion"),
+        choices=("normal", "warm-excursion", "power-failure"),
         default="normal",
         help="Data pattern to simulate (default: normal).",
     )
@@ -38,46 +64,39 @@ def build_device(state: dict[str, int | bool]) -> SimDevice:
         if set_values is not None:
             return
 
-        offset = address - start_address
-        if not 0 <= offset < len(current_registers):
+        if function_code == 1:
+            # The simulator stores coils packed 16 per register; coils 0-2 live in the first register.
+            if current_registers:
+                current_registers[0] = sum(
+                    1 << bit for bit, key in enumerate(COIL_KEYS) if state[key]
+                )
+            return
+        if function_code != 4:
             return
 
-        if function_code == 1:
-            current_registers[offset] = bool(state["door_open"])
-        elif function_code == 4:
-            current_registers[offset] = int(state["temperature_tenths_c"])
+        for index in range(count):
+            register_address = address + index
+            offset = register_address - start_address
+            if not 0 <= offset < len(current_registers) or register_address >= len(INPUT_REGISTER_KEYS):
+                continue
+            current_registers[offset] = int(state[INPUT_REGISTER_KEYS[register_address]])
 
-    coils = SimData(
+    coils = SimData(address=0, values=[False] * len(COIL_KEYS), datatype=DataType.BITS, readonly=True)
+    input_registers = SimData(
         address=0,
-        values=False,
-        datatype=DataType.BITS,
-        readonly=True,
-    )
-    temperature_input_register = SimData(
-        address=0,
-        values=40,
+        values=[0] * len(INPUT_REGISTER_KEYS),
         datatype=DataType.INT16,
         readonly=True,
     )
-    unused_discrete_input = SimData(
-        address=0,
-        values=False,
-        datatype=DataType.BITS,
-        readonly=True,
-    )
-    unused_holding_register = SimData(
-        address=0,
-        values=0,
-        datatype=DataType.INT16,
-        readonly=True,
-    )
+    unused_discrete_input = SimData(address=0, values=False, datatype=DataType.BITS, readonly=True)
+    unused_holding_register = SimData(address=0, values=0, datatype=DataType.INT16, readonly=True)
     return SimDevice(
         id=1,
         simdata=(
             [coils],
             [unused_discrete_input],
             [unused_holding_register],
-            [temperature_input_register],
+            [input_registers],
         ),
         action=update_read_values,
     )
@@ -89,24 +108,48 @@ async def update_environment(
     scenario: str,
 ) -> None:
     started_at = time.monotonic()
+    battery_percent = 100.0
+    temperature_c = SETPOINT_C
     while True:
         elapsed = time.monotonic() - started_at
-        warm_excursion_active = scenario == "warm-excursion" and elapsed % 90.0 < 30.0
-        if warm_excursion_active:
-            temperature_c = 6.0 + random.uniform(-0.05, 0.05)
+        in_event = elapsed % CYCLE_SECONDS < EXCURSION_SECONDS
+        mains_power = not (scenario == "power-failure" and in_event)
+
+        if mains_power:
+            battery_percent = min(100.0, battery_percent + 1.3 * interval)
         else:
-            slow_temperature_drift = math.sin(elapsed / 45.0) * 0.2
-            sensor_noise = random.uniform(-0.05, 0.05)
-            temperature_c = 4.0 + slow_temperature_drift + sensor_noise
+            battery_percent = max(0.0, battery_percent - 2.0 * interval)
+
+        ambient_c = 22.0 + math.sin(elapsed / 120.0) * 0.8 + random.uniform(-0.1, 0.1)
         door_open = 20.0 <= elapsed % 60.0 < 30.0
 
-        state["temperature_tenths_c"] = round(temperature_c * 10)
-        state["door_open"] = door_open
+        if scenario == "warm-excursion" and in_event:
+            compressor_running = True
+            temperature_c = 6.0 + random.uniform(-0.05, 0.05)
+        elif not mains_power:
+            # The refrigeration unit is off; the cabinet warms slowly toward room temperature.
+            compressor_running = False
+            temperature_c += (ambient_c - temperature_c) * 0.004 * interval
+        else:
+            slow_drift = math.sin(elapsed / 45.0) * 0.2
+            target_c = SETPOINT_C + slow_drift + random.uniform(-0.05, 0.05)
+            # Pull back toward the setpoint after a power or warm event.
+            temperature_c += (target_c - temperature_c) * min(1.0, 0.15 * interval)
+            compressor_running = temperature_c > SETPOINT_C - 0.05 or 10.0 <= elapsed % 40.0 < 28.0
 
-        door = "OPEN" if door_open else "CLOSED"
+        state["temperature_tenths_c"] = round(temperature_c * 10)
+        state["setpoint_tenths_c"] = round(SETPOINT_C * 10)
+        state["ambient_tenths_c"] = round(ambient_c * 10)
+        state["battery_percent"] = round(battery_percent)
+        state["door_open"] = door_open
+        state["compressor_running"] = compressor_running
+        state["mains_power"] = mains_power
+
         print(
             f"[SIM] temperature={state['temperature_tenths_c'] / 10:.1f} C "
-            f"door={door}",
+            f"door={'OPEN' if door_open else 'CLOSED'} "
+            f"compressor={'RUNNING' if compressor_running else 'IDLE'} "
+            f"power={'MAINS' if mains_power else 'BATTERY'} battery={state['battery_percent']}%",
             flush=True,
         )
         await asyncio.sleep(interval)
@@ -117,7 +160,15 @@ async def run() -> None:
     if args.update_seconds <= 0:
         raise SystemExit("--update-seconds must be greater than zero.")
 
-    state: dict[str, int | bool] = {"temperature_tenths_c": 40, "door_open": False}
+    state: dict[str, int | bool] = {
+        "temperature_tenths_c": 40,
+        "setpoint_tenths_c": 40,
+        "ambient_tenths_c": 220,
+        "battery_percent": 100,
+        "door_open": False,
+        "compressor_running": True,
+        "mains_power": True,
+    }
     device = build_device(state)
     server = ModbusTcpServer(device, address=(args.host, args.port))
     updater = asyncio.create_task(update_environment(state, args.update_seconds, args.scenario))

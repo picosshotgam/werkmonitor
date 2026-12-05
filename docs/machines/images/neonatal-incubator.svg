@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460" font-family="Arial, Helvetica, sans-serif" font-size="13">
+  <title>Neonatal incubator: how it works and where the sensors are</title>
+  <defs>
+    <marker id="arrowWarm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b45f06"/>
+    </marker>
+  </defs>
+  <rect width="760" height="460" fill="#ffffff"/>
+  <text x="24" y="32" font-size="18" font-weight="bold" fill="#163b56">Neonatal (infant) incubator (about 32–37 °C)</text>
+  <text x="24" y="52" fill="#4e6170">A closed, heated and humidified hood keeps a newborn warm without losing body heat.</text>
+
+  <!-- Hood -->
+  <path d="M50 230 Q 50 110 190 110 Q 330 110 330 230 Z" fill="#eef6fb" stroke="#1f6fa3" stroke-width="2"/>
+  <circle cx="100" cy="190" r="16" fill="#ffffff" stroke="#1d4c6d" stroke-width="2"/>
+  <circle cx="280" cy="190" r="16" fill="#ffffff" stroke="#1d4c6d" stroke-width="2"/>
+  <!-- Mattress -->
+  <rect x="80" y="216" width="220" height="14" rx="4" fill="#cfe2f0" stroke="#1f6fa3"/>
+  <!-- Air sensor in hood -->
+  <line x1="190" y1="112" x2="190" y2="142" stroke="#163b56" stroke-width="2"/>
+  <circle cx="190" cy="142" r="3.5" fill="#163b56"/>
+  <!-- Warm air flow -->
+  <path d="M66 236 C 40 200, 60 140, 120 128" fill="none" stroke="#b45f06" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrowWarm)"/>
+  <path d="M260 128 C 320 140, 340 200, 314 236" fill="none" stroke="#b45f06" stroke-width="1.6" stroke-dasharray="4 3" marker-start="url(#arrowWarm)"/>
+  <text x="120" y="168" font-size="11" fill="#b45f06">warm, humid air curtain</text>
+  <!-- Base: heater, fan, humidifier -->
+  <rect x="50" y="232" width="280" height="96" fill="#dde4ea" stroke="#1d4c6d" stroke-width="2"/>
+  <rect x="68" y="248" width="70" height="30" fill="#ffffff" stroke="#b45f06" stroke-width="1.5"/>
+  <path d="M74 262 q6 -8 12 0 t12 0 t12 0 t12 0 t12 0" fill="none" stroke="#b45f06" stroke-width="1.5"/>
+  <text x="80" y="292" font-size="10" fill="#b45f06">Heater</text>
+  <circle cx="176" cy="263" r="15" fill="#ffffff" stroke="#1d4c6d" stroke-width="1.5"/>
+  <path d="M176 263 l0 -11 M176 263 l10 6 M176 263 l-10 6" stroke="#1d4c6d" stroke-width="2"/>
+  <text x="166" y="292" font-size="10" fill="#163b56">Fan</text>
+  <rect x="220" y="250" width="90" height="28" fill="#e3eef6" stroke="#1f6fa3"/>
+  <path d="M226 268 h78" stroke="#1f6fa3" stroke-width="5" opacity="0.5"/>
+  <text x="224" y="292" font-size="10" fill="#1f6fa3">Water reservoir</text>
+  <!-- Control panel and stand -->
+  <rect x="96" y="336" width="188" height="34" rx="3" fill="#163b56"/>
+  <rect x="106" y="343" width="62" height="20" rx="2" fill="#e8eedf"/>
+  <text x="111" y="358" font-family="Consolas, monospace" font-size="13" fill="#1b2a14">36.8 °C</text>
+  <text x="176" y="358" font-size="11" fill="#ffffff">set · humidity</text>
+  <rect x="150" y="372" width="80" height="44" fill="#eef2f5" stroke="#7d93a5"/>
+  <rect x="246" y="392" width="34" height="14" rx="2" fill="#ffffff" stroke="#2f7a36"/>
+  <rect x="249" y="395" width="22" height="8" fill="#2f7a36"/>
+
+  <g font-size="12" font-weight="bold" fill="#ffffff">
+    <circle cx="212" cy="132" r="11" fill="#b45f06"/><text x="208" y="136">1</text>
+    <circle cx="300" cy="352" r="11" fill="#b45f06"/><text x="296" y="356">2</text>
+    <circle cx="318" cy="262" r="11" fill="#b45f06"/><text x="314" y="266">3</text>
+    <circle cx="56" cy="256" r="11" fill="#b45f06"/><text x="52" y="260">4</text>
+    <circle cx="300" cy="178" r="11" fill="#b45f06"/><text x="296" y="182">5</text>
+    <circle cx="294" cy="420" r="11" fill="#b45f06"/><text x="290" y="424">6</text>
+  </g>
+
+  <g fill="#1f3344">
+    <text x="390" y="92" font-weight="bold" font-size="14">What is measured</text>
+    <text x="390" y="122"><tspan font-weight="bold">1</tspan>  Air temperature in the hood (main value)</text>
+    <text x="390" y="149"><tspan font-weight="bold">2</tspan>  Set temperature and control mode</text>
+    <text x="390" y="176"><tspan font-weight="bold">3</tspan>  Relative humidity (and its setpoint)</text>
+    <text x="390" y="203"><tspan font-weight="bold">4</tspan>  Heater output %, fan / airflow fault</text>
+    <text x="390" y="230"><tspan font-weight="bold">5</tspan>  Access ports / front panel open</text>
+    <text x="390" y="257"><tspan font-weight="bold">6</tspan>  Mains power and power-failure alarm battery</text>
+    <text x="390" y="284" font-size="12" fill="#6d7d89">Not collected: the baby's skin temperature and</text>
+    <text x="390" y="300" font-size="12" fill="#6d7d89">weight (patient data, kept out of this project).</text>
+    <text x="390" y="336" font-weight="bold" font-size="14">Heating cycle</text>
+    <text x="390" y="362">The fan draws air over the heater and the water</text>
+    <text x="390" y="379">reservoir, then blows it up the sides of the hood</text>
+    <text x="390" y="396">as a warm, humid curtain. The controller adjusts</text>
+    <text x="390" y="413">heater power to hold the set air temperature.</text>
+  </g>
+</svg>

@@ -2,18 +2,23 @@
 
 This demo uses three simulated hospital-equipment categories and synthetic data only. The blood refrigerator uses Modbus TCP through the Python edge gateway. The ultra-low temperature freezer and neonatal incubator post equipment-only values to the same Spring Boot measurement API over local HTTP. No hospital equipment or patient data is used.
 
-Migration V3 seeds `BBR-001` (blood refrigerator), `ULT-001` (ultra-low temperature freezer), and `NICU-001` (neonatal incubator) with clearly labeled demo-only incident rules.
+Migration V3 seeds `BBR-001` (blood refrigerator), `ULT-001` (ultra-low temperature freezer), and `NICU-001` (neonatal incubator) with clearly labeled demo-only temperature rules. Migration V4 adds a demo backup-battery rule (below 30 %) for each machine.
 
 ## Simulated register map
 
 Addresses are zero-based, as used by the Modbus client:
 
-| Modbus area | Address | Meaning | Encoding |
-| --- | ---: | --- | --- |
-| Input register `30001` | `0` | Internal temperature | Signed integer in tenths of °C (`41` means `4.1 °C`) |
-| Coil `00001` | `0` | Door open | `1` means open, `0` means closed |
+| Modbus area | Address | Meaning | Encoding | Sent to the backend as |
+| --- | ---: | --- | --- | --- |
+| Input register `30001` | `0` | Internal temperature | Signed integer in tenths of °C (`41` means `4.1 °C`) | `internalTemperature` (°C) |
+| Input register `30002` | `1` | Temperature setpoint | Signed integer in tenths of °C | `setpointTemperature` (°C) |
+| Input register `30003` | `2` | Ambient (room) temperature | Signed integer in tenths of °C | `ambientTemperature` (°C) |
+| Input register `30004` | `3` | Backup battery level | Integer percent | `backupBatteryLevel` (%) |
+| Coil `00001` | `0` | Door open | `1` means open | `doorStatus` (`OPEN`/`CLOSED`) |
+| Coil `00002` | `1` | Compressor running | `1` means running | `compressorState` (`RUNNING`/`IDLE`) |
+| Coil `00003` | `2` | Mains power present | `0` means running on the backup battery | `powerSource` (`MAINS`/`BATTERY`) |
 
-The simulator listens on `127.0.0.1:15020` and uses device ID `1`. It changes temperature gradually and opens the door briefly once per minute.
+The simulator listens on `127.0.0.1:15020` and uses device ID `1`. It changes temperature gradually, cycles the compressor, and opens the door briefly once per minute.
 
 ## Run it
 
@@ -47,13 +52,13 @@ For the other two categories, open a third PowerShell window and start the REST 
 .\network\.venv\Scripts\python.exe network\simulator\rest_equipment_simulator.py
 ```
 
-It sends synthetic freezer and incubator readings every two seconds. To create a repeating demo excursion for both machines, use:
+It sends synthetic freezer and incubator readings every two seconds. Both report their main temperature, setpoint, ambient temperature, backup battery level, door state and power source; the freezer adds its compressor state and the incubator adds relative humidity and heater output. To create a repeating demo excursion for both machines, use:
 
 ```powershell
 .\network\.venv\Scripts\python.exe network\simulator\rest_equipment_simulator.py --scenario temperature-excursion
 ```
 
-The excursion runs for 30 seconds of each 90-second cycle. The backend evaluates the seeded demo rules and publishes each stored reading over its SSE endpoint, so the dashboard updates without periodic polling.
+The excursion runs for 45 seconds of each 120-second cycle. `--scenario power-failure` instead cuts mains power for 45 seconds of each 120-second cycle: the units switch to their backup battery, which drains below the 30 % demo limit, and the temperatures drift toward room temperature. The backend evaluates the seeded demo rules and publishes each stored reading over its SSE endpoint, so the dashboard updates without periodic polling.
 
 The Modbus simulator and gateway bind/use loopback for local development. The two REST simulators send over local HTTP. A real deployment needs device-specific register maps or protocol adapters, authenticated HTTPS to the backend, and an offline queue before it is used beyond this demo.
 
@@ -67,4 +72,4 @@ To create and resolve a warm-temperature incident, start the simulator with this
 .\network\.venv\Scripts\python.exe network\simulator\modbus_machine_simulator.py --scenario warm-excursion
 ```
 
-The scenario repeats a 90-second cycle: a 30-second warm excursion followed by 60 seconds of normal readings. The gateway forwards each reading; the backend opens an incident on the first reading above the configured limit and resolves it when a later reading returns in range. The dashboard receives measurement and incident count updates over SSE. The default `normal` scenario is unchanged.
+The scenario repeats a 120-second cycle: a 45-second warm excursion followed by 75 seconds of normal readings. `--scenario power-failure` simulates a mains outage on the same cycle: the compressor stops, the cabinet warms above the demo limit, and the backup battery drains below 30 % before recovering. The gateway forwards each reading; the backend opens an incident once the reading has stayed above the configured limit for the rule's alarm delay (10 s in the demo), and resolves it once readings have stayed back in range, past the rule's dead band, for the clear delay. The outage lasts 45 seconds so that the delayed alarms still open; the times are compressed (a real outage would take tens of minutes to warm a fridge). The dashboard receives measurement and incident count updates over SSE. The default `normal` scenario is unchanged.

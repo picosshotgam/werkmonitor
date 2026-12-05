@@ -25,15 +25,37 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def post_measurement(backend_url: str, machine_id: str, sequence_number: int, temperature_c: float, door_open: bool) -> tuple[int, dict[str, object]]:
-    measured_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+def to_signed16(value: int) -> int:
+    return value - 0x10000 if value >= 0x8000 else value
+
+
+def build_measurements(registers: list[int], coils: list[bool]) -> dict[str, dict[str, object]]:
+    """Convert the simulator's register map into WerkMonitor metric values."""
+    temperature_c, setpoint_c, ambient_c = (to_signed16(value) / 10.0 for value in registers[:3])
+    battery_percent = registers[3]
+    door_open, compressor_running, mains_power = coils[:3]
+    return {
+        "internalTemperature": {"value": round(temperature_c, 1), "unit": "°C"},
+        "setpointTemperature": {"value": round(setpoint_c, 1), "unit": "°C"},
+        "ambientTemperature": {"value": round(ambient_c, 1), "unit": "°C"},
+        "backupBatteryLevel": {"value": battery_percent, "unit": "%"},
+        "doorStatus": {"value": "OPEN" if door_open else "CLOSED"},
+        "compressorState": {"value": "RUNNING" if compressor_running else "IDLE"},
+        "powerSource": {"value": "MAINS" if mains_power else "BATTERY"},
+    }
+
+
+def post_measurement(
+    backend_url: str,
+    machine_id: str,
+    sequence_number: int,
+    measurements: dict[str, dict[str, object]],
+) -> tuple[int, dict[str, object]]:
+    measured_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     payload = {
         "sequenceNumber": sequence_number,
         "measuredAt": measured_at,
-        "measurements": {
-            "internalTemperature": {"value": temperature_c, "unit": "°C"},
-            "doorStatus": {"value": "OPEN" if door_open else "CLOSED"},
-        },
+        "measurements": measurements,
     }
     endpoint = f"{backend_url.rstrip('/')}/api/v1/machines/{quote(machine_id, safe='')}/measurements"
     request = Request(
@@ -73,41 +95,44 @@ def run() -> None:
                     time.sleep(args.poll_seconds)
                     continue
 
-                temperature_response = client.read_input_registers(
+                register_response = client.read_input_registers(
                     address=0,
-                    count=1,
+                    count=4,
                     device_id=args.device_id,
                 )
-                door_response = client.read_coils(
+                coil_response = client.read_coils(
                     address=0,
-                    count=1,
+                    count=3,
                     device_id=args.device_id,
                 )
-                if temperature_response.isError() or door_response.isError():
+                if register_response.isError() or coil_response.isError():
                     raise RuntimeError("Modbus device returned an error response.")
 
-                temperature_c = round(temperature_response.registers[0] / 10.0, 1)
-                door_open = bool(door_response.bits[0])
+                measurements = build_measurements(
+                    list(register_response.registers),
+                    [bool(bit) for bit in coil_response.bits],
+                )
                 last_sequence = max(last_sequence + 1, int(time.time() * 1000))
                 status, response = post_measurement(
                     args.backend_url,
                     args.machine_id,
                     last_sequence,
-                    temperature_c,
-                    door_open,
+                    measurements,
                 )
-                door_label = "OPEN" if door_open else "CLOSED"
                 received_at = response.get("receivedAt", "unknown-time")
                 print(
                     f"[GATEWAY] {received_at} | {args.machine_id} | "
-                    f"temperature={temperature_c:.1f} C | door={door_label} | "
+                    f"temperature={measurements['internalTemperature']['value']:.1f} C | "
+                    f"door={measurements['doorStatus']['value']} | "
+                    f"power={measurements['powerSource']['value']} "
+                    f"battery={measurements['backupBatteryLevel']['value']}% | "
                     f"HTTP {status} {response.get('status', 'unknown')}",
                     flush=True,
                 )
             except HTTPError as error:
                 body = error.read().decode("utf-8", errors="replace")
                 print(f"[GATEWAY] Backend returned HTTP {error.code}: {body}", flush=True)
-            except (URLError, TimeoutError, OSError, ModbusException, RuntimeError) as error:
+            except (URLError, TimeoutError, OSError, ModbusException, RuntimeError, IndexError) as error:
                 client.close()
                 print(f"[GATEWAY] Read/send failed: {error}", flush=True)
 

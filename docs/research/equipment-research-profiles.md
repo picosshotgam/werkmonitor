@@ -18,9 +18,9 @@ The current local demo includes a Modbus blood-refrigerator simulator and REST s
 
 | Demo category | Synthetic values currently sent |
 |---|---|
-| Blood refrigerator | Internal temperature and door state |
-| ULT freezer | Chamber temperature, door state, compressor state |
-| Neonatal incubator | Air temperature, relative humidity, heater output, access-door state |
+| Blood refrigerator | Internal, setpoint and ambient temperature; door, compressor and power-source state; backup battery level |
+| ULT freezer | Chamber, setpoint and ambient temperature; door, compressor and power-source state; backup battery level |
+| Neonatal incubator | Air, setpoint and ambient temperature; relative humidity; heater output; access-door and power-source state; backup battery level |
 
 These simulator payloads are intentionally smaller than the candidate signals discussed below. Extend them only after checking the documentation for a specific model and keeping equipment configuration separate from hospital-approved alert policy.
 

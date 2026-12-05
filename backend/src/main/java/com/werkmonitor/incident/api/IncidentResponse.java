@@ -14,8 +14,13 @@ public record IncidentResponse(
         String status,
         double triggerValue,
         double latestValue,
+        double peakValue,
+        Instant conditionStartedAt,
         Instant openedAt,
         Instant updatedAt,
-        Instant resolvedAt
+        Instant resolvedAt,
+        Instant acknowledgedAt,
+        String acknowledgedBy,
+        String acknowledgementComment
 ) {
 }

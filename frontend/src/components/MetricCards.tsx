@@ -1,0 +1,102 @@
+import type { IncidentRule, MeasurementBatch } from '../types/monitoring'
+import { formatLabel, formatMetricValue, formatValueWithUnit } from '../utils/formatters'
+import {
+  BATTERY_KEY,
+  SETPOINT_KEY,
+  breachesRule,
+  numericMetricKeys,
+  numericValue,
+  primaryTemperatureKey,
+  rulesForMetric,
+} from '../utils/metrics'
+import { WarningIcon } from './Icons'
+import Sparkline from './Sparkline'
+import { metricIcon } from './metricIcon'
+
+const SPARKLINE_POINTS = 30
+
+type MetricCardsProps = {
+  /** Newest first. */
+  readings: MeasurementBatch[]
+  latestReading: MeasurementBatch | null
+  rules: IncidentRule[]
+}
+
+export default function MetricCards({ readings, latestReading, rules }: MetricCardsProps) {
+  const source = readings.length ? readings : latestReading ? [latestReading] : []
+  const keys = numericMetricKeys(source)
+  const latest = readings[0] ?? latestReading
+
+  if (!latest || keys.length === 0) {
+    return <div className="panel metric-cards-empty">Waiting for the first reading from this machine.</div>
+  }
+
+  const primaryKey = primaryTemperatureKey(latest.measurements)
+  const setpoint = latest.measurements[SETPOINT_KEY]
+
+  return (
+    <section className="metric-cards" aria-label="Current readings">
+      {keys.map((key) => {
+        const metric = latest.measurements[key]
+        const value = numericValue(metric)
+        const unit = metric?.unit ?? source.find((reading) => reading.measurements[key]?.unit)?.measurements[key]?.unit
+        const metricRules = rulesForMetric(rules, key)
+        const breachedRule = value === null ? undefined : metricRules.find((rule) => breachesRule(rule, value))
+        const Icon = metricIcon(key, unit)
+        const history = source
+          .slice(0, SPARKLINE_POINTS)
+          .map((reading) => numericValue(reading.measurements[key]))
+          .filter((point): point is number => point !== null)
+          .reverse()
+
+        return (
+          <article className={`metric-card panel${breachedRule ? ' metric-card-alarm' : ''}`} key={key}>
+            <header className="metric-card-heading">
+              <h3>{formatLabel(key)}</h3>
+              <Icon />
+            </header>
+            <div className="metric-display">
+              <span className="metric-value">
+                <strong>{value === null ? '—' : formatMetricValue(value)}</strong>
+                {unit && <span>{unit}</span>}
+              </span>
+              <Sparkline values={history} />
+            </div>
+            {key === BATTERY_KEY && value !== null && (
+              <div className="battery-bar" aria-hidden="true">
+                <span style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+              </div>
+            )}
+            <p className={`metric-note${breachedRule ? ' metric-note-alarm' : ''}`}>
+              {breachedRule ? (
+                <><WarningIcon className="icon icon-inline" /> Outside limit ({describeRule(breachedRule)})</>
+              ) : (
+                <>
+                  <span className="status-dot" aria-hidden="true" />
+                  {describeLimits(metricRules)}
+                  {key === primaryKey && typeof setpoint?.value === 'number' && (
+                    <> · setpoint {formatValueWithUnit(setpoint.value, setpoint.unit)}</>
+                  )}
+                </>
+              )}
+            </p>
+          </article>
+        )
+      })}
+    </section>
+  )
+}
+
+function describeRule(rule: IncidentRule) {
+  return `${rule.operator === 'GREATER_THAN' ? 'above' : 'below'} ${formatValueWithUnit(rule.thresholdValue, rule.unit)}`
+}
+
+function describeLimits(rules: IncidentRule[]) {
+  if (rules.length === 0) return 'No alarm limit configured'
+  const low = rules.find((rule) => rule.operator === 'LESS_THAN')
+  const high = rules.find((rule) => rule.operator === 'GREATER_THAN')
+  if (low && high) {
+    return `Alarm range ${formatMetricValue(low.thresholdValue)}–${formatValueWithUnit(high.thresholdValue, high.unit)}`
+  }
+  return `Alarm ${describeRule((low ?? high)!)}`
+}

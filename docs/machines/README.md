@@ -1,0 +1,232 @@
+# The three monitored machines
+
+This guide explains, for each machine WerkMonitor monitors:
+
+- what the machine is for and how it works,
+- what should be measured, and why,
+- what the simulators send today, and what is still missing.
+
+It ends with how alerts work and the result of an incident test.
+
+> **Scope.** WerkMonitor is a prototype. Every limit below is an example taken from guidelines or from one manufacturer's model. It is not an approved hospital alarm limit. Real limits come from the hospital's SOPs, the exact model's instructions, and the responsible transfusion, laboratory or neonatal team. The machine's own built-in alarm always stays the primary safety system. Sources are listed in [`../research/equipment-research-profiles.md`](../research/equipment-research-profiles.md).
+
+The diagrams are simplified drawings made for this project. Each section links a manufacturer's product page with photos of a real model. Those models are examples only, not necessarily the ones a hospital uses.
+
+---
+
+## 1. Blood bank refrigerator (`BBR-001`)
+
+[![Photo: B Medical Systems B501 blood bank refrigerator](https://www.bmedicalsystems.com/en/wp-content/uploads/sites/2/2020/11/B501-side-close.png)](https://www.bmedicalsystems.com/en/product/b501/)
+
+*Example model: B Medical Systems B501 ([manufacturer page](https://www.bmedicalsystems.com/en/product/b501/)).*
+
+### What it is for
+It stores blood products for transfusion, mainly red cell concentrates. The German Hämotherapie guideline (Richtlinie Hämotherapie) requires red cell concentrates to be kept at **+2 to +6 °C**, with the temperature monitored and documented. A typical setpoint is **+4 °C**. Too warm, and bacteria can grow in the bags. Too cold, and red cells can freeze and burst, which makes the blood unusable and dangerous to transfuse. Platelets (+20 to +24 °C) and frozen plasma (−25 °C or colder) are kept in other equipment.
+
+### How it works
+![How a blood bank refrigerator works](images/blood-refrigerator.svg)
+
+It uses the same vapour-compression cycle as a household fridge, built for much tighter control:
+
+1. A **compressor** squeezes refrigerant gas.
+2. The **condenser** at the back releases that heat into the room.
+3. The refrigerant expands and evaporates in the **evaporator** inside the cabinet, absorbing heat.
+4. A **fan** spreads the cold air evenly over all shelves.
+
+The controller switches the compressor on and off to hold the setpoint. Opening the door lets warm air in, and some models briefly warm up during automatic defrost.
+
+### What should be monitored, and why
+
+| Signal | Why it matters | Example values | Simulated today |
+|---|---|---|---|
+| **Product temperature** (probe in a bottle of fluid that behaves like a blood bag) | This is the temperature the blood actually has. An air probe jumps every time the door opens and causes false alarms. | Alarm below 2.5 °C or above 5.5 °C (B501 example) | ✅ `internalTemperature` (probe type not modelled) |
+| Setpoint | Detects a wrong or tampered setting | 4 °C | ✅ `setpointTemperature` |
+| Door open / closed **and how long** | A door left open is the most common cause of warming | Alarm after about 1–3 min open | ✅ state only (`doorStatus`), ❌ duration |
+| Compressor running / idle | Running non-stop while still warm means a cooling fault or leak | — | ✅ `compressorState` |
+| Mains power / alarm battery | A power cut stops the cooling; the battery keeps the alarm and monitoring alive | Alarm on power loss; battery below 30 % | ✅ `powerSource`, `backupBatteryLevel` |
+| Room temperature | A hot room makes the fridge work harder | 15–32 °C typical | ✅ `ambientTemperature` |
+| Device alarm / fault code, probe fault | The fridge's own alarm should reach the central screen too | — | ❌ |
+| Min/max since last check | Required for documentation of each storage period | — | ❌ (can be derived from stored readings) |
+
+---
+
+## 2. Ultra-low temperature freezer (`ULT-001`)
+
+*Photos of an example model: Thermo Scientific TSX Core Series ([manufacturer page](https://www.thermofisher.com/us/en/home/life-science/lab-equipment/cold-storage/ult-freezers/models/tsx-core-series.html)). The image could not be embedded because the manufacturer's site blocks direct image links.*
+
+### What it is for
+It keeps biological material at about **−80 °C** for months or years. Examples are patient samples, cell and tissue samples, research material, and some medicines and vaccines (some mRNA vaccines needed −90 to −60 °C). DIN 13277 covers ULT freezers for −90 to −20 °C; one example product family (TSX Core) is specified for −50 to −86 °C. A warm excursion can destroy irreplaceable samples, and a single freezer can hold thousands of them.
+
+### How it works
+![How a ULT freezer works](images/ult-freezer.svg)
+
+One compressor stage cannot reach −80 °C, so most ULT freezers use a **cascade** of two refrigeration circuits:
+
+1. **Stage 1** cools to about −30 °C and dumps its heat into the room through the condenser.
+2. In the **cascade heat exchanger**, stage 1 cools **stage 2**.
+3. Stage 2's refrigerant can then evaporate at about −90 °C in coils built into the cabinet walls.
+
+Thick insulation and several inner doors keep the cold in. A hot room or a dusty condenser filter makes both stages work harder; this is a common cause of slow failure. Some models instead use a Stirling cooler, or have a CO₂ or liquid-nitrogen backup that injects cold gas during a power cut.
+
+### What should be monitored, and why
+
+| Signal | Why it matters | Example values | Simulated today |
+|---|---|---|---|
+| **Chamber temperature** | The samples' storage temperature | Setpoint −80 °C, warm alarm about −70 °C (site-specific) | ✅ `chamberTemperature` |
+| Setpoint | Detects a wrong setting | −80 °C | ✅ `setpointTemperature` |
+| Room temperature | ULT performance drops sharply in hot rooms | Below about 32 °C | ✅ `ambientTemperature` |
+| Door open / closed **and how long** | Each opening lets warm, moist air in, which also forms ice | Alarm after about 1–2 min | ✅ state only (`doorOpen`), ❌ duration |
+| Compressor states (stage 1 and 2) | A failing stage shows as constant running or no running | — | ✅ one combined `compressorState` |
+| Condenser temperature / filter warning | An early warning, days before the chamber warms | — | ❌ |
+| Mains power / alarm battery | Power cut means warming starts | Alarm on power loss | ✅ `powerSource`, `backupBatteryLevel` |
+| Backup cooling (CO₂ / LN₂) status and level | Only if fitted; it decides how long samples survive an outage | — | ❌ |
+| Device alarm / fault code, probe fault | The freezer's own alarms | — | ❌ |
+
+---
+
+## 3. Neonatal incubator (`NICU-001`)
+
+*Photos of an example model: Dräger Isolette C2000 ([manufacturer page](https://www.draeger.com/en_in/Products/Isolette-C2000-with-Cabinet-Stand)). The image could not be embedded because the manufacturer's site blocks direct image links.*
+
+### What it is for
+It keeps premature or sick newborns warm. A small baby loses heat very quickly and cannot keep its own temperature stable, and cold stress is dangerous. The incubator holds warm (about **32–37 °C**, depending on the baby) and often humid air around the baby inside a closed hood. Safety requirements are set by **DIN EN IEC 60601-2-19**. This project only looks at the **machine**: no patient data is collected (see below).
+
+### How it works
+![How a neonatal incubator works](images/neonatal-incubator.svg)
+
+1. A **fan** in the base draws air over an electric **heater** and a heated **water reservoir**.
+2. It blows the warm, humid air up along the sides of the hood, forming a warm air curtain.
+3. The controller adjusts the **heater output** to keep the hood air at the set temperature. In *skin mode*, it follows a probe on the baby's skin instead.
+4. Staff reach the baby through **access ports** in the hood. Each opening lets heat escape, which the heater then has to make up.
+
+### What should be monitored, and why
+
+| Signal | Why it matters | Example values | Simulated today |
+|---|---|---|---|
+| **Air temperature** | The baby's environment | Alarm when it differs from the setpoint by a few °C; the standard defines the details | ✅ `airTemperature` (fixed 35.5 / 38 °C demo limits) |
+| Set temperature and control mode (air / skin) | Alarm limits should follow the setpoint, not be fixed values | e.g. 36.8 °C | ✅ setpoint, ❌ control mode |
+| Relative humidity and its setpoint | Very premature babies lose water through their skin | 40–80 % RH, as prescribed | ✅ `relativeHumidity`, ❌ setpoint |
+| Heater output % | Constantly at 100 % means the incubator cannot keep up (open port, cold room, fault) | — | ✅ `heaterOutputPercent` |
+| Access ports / front panel open | Explains temperature drops and avoids false alarms | — | ✅ `accessDoorOpen` |
+| Fan / airflow fault | Without airflow, heat spreads unevenly; this is a serious device alarm | — | ❌ |
+| Oxygen concentration | Only if an O₂ module is fitted | as prescribed | ❌ |
+| Mains power / power-failure alarm battery | The battery powers the alarm, not the heater | Alarm on power loss | ✅ `powerSource`, `backupBatteryLevel` |
+| Room temperature | Affects how hard the heater must work | — | ✅ `ambientTemperature` |
+| Water reservoir level | An empty reservoir means humidity drops | — | ❌ |
+| *Skin temperature, weight* | *Patient measurements* | — | ⛔ deliberately **not** collected (patient data) |
+
+---
+
+## Are the current measurements correct?
+
+**Mostly yes.** For each machine, the simulators send the value that matters most (the storage or air temperature), the setpoint, door and power state, the backup battery, and the room temperature. These are the signals real monitoring systems collect for these machines. What needs improving, most important first:
+
+1. **The incubator's alarm limits should follow its setpoint.** Fixed limits (35.5 / 38 °C) are wrong as soon as staff change the set temperature for a different baby. This needs a new rule type in the backend: "deviation from setpoint".
+2. ~~**Alarm delays.**~~ *Done:* rules now have an alarm delay, a clear delay and a dead band, and alerts must be acknowledged (see [How alerts work](#how-alerts-work)). The demo delays are seconds because the simulators compress time; real ones are minutes.
+3. **Door-open duration** is more useful than the open/closed state alone. The alarm is "door open longer than 2 minutes".
+4. **The machines' own alarm and fault codes** are missing. In practice these are often the easiest signals to get (through a dry contact or an interface).
+5. **Freezer:** condenser/filter warning and the two compressor stages.
+6. **Blood fridge:** say that the main value is a *product-simulating probe*.
+7. **Simulation speed.** In the power-failure scenario, temperatures change in seconds, so a demo doesn't take hours. A real ULT freezer warms over hours, and a fridge over tens of minutes.
+
+---
+
+## How alerts work
+
+![How a reading becomes an alert](images/incident-flow.svg)
+
+1. Every 2–5 seconds, each machine's reading reaches the backend (the fridge through the Modbus gateway, the others over REST).
+2. The backend checks the reading against that machine's enabled **rules**, e.g. "internal temperature > 5.5 °C" or "backup battery < 30 %".
+3. **Alarm delay.** A reading outside the limit starts a timer. The incident (`ACTIVE`) opens only if the value is *still* outside the limit when the rule's alarm delay has passed. A short door opening or a single noisy reading therefore causes no alarm. The incident records both times: *outside limit since* and *alarm opened*.
+4. While the incident is open, later readings update its latest and **worst** value. There is only one open incident per rule.
+5. **Dead band and clear delay.** The incident resolves (`RESOLVED`) only when the value is back inside the limit *by the dead band* (e.g. ≤ 5.3 °C for a "> 5.5 °C" rule) and stays there for the clear delay. A value hovering around 5.5 °C therefore keeps one incident open instead of opening and closing many.
+6. **Acknowledgement.** A person acknowledges each alert with their name and what they checked or did. This can happen while the alarm is still active or after it is back to normal. An alert stays in *Open alerts* until it is **both** back to normal **and** acknowledged, so an excursion that recovered on its own (e.g. blood that was warm for 20 minutes) is still reviewed.
+7. **Audit trail.** Opening, acknowledgement and resolution are written to an append-only table (`incident_events`); database triggers reject `UPDATE`, `DELETE` and `TRUNCATE` on it. (A database administrator can still drop the triggers; real systems also restrict database rights.) The *Alerts* page shows each incident's trail.
+8. Every stored reading is pushed to the dashboard live. The sidebar and bell show how many alerts are not acknowledged yet.
+
+The alert states follow ISA-18.2 / IEC 62682:
+
+| State | Meaning | Shown as |
+|---|---|---|
+| Active, not acknowledged | Outside the limit, nobody has reacted | Orange, *Acknowledge* button |
+| Active, acknowledged | Outside the limit, someone is on it | Orange, name of the person |
+| Back to normal, not acknowledged | Recovered, but nobody has reviewed it | Orange, *Acknowledge* button |
+| Closed | Back to normal and acknowledged | Grey, in the history only |
+
+Demo delay settings (migration `V7`). The simulators compress time, so these are seconds; real values are minutes:
+
+| Rule | Alarm delay | Clear delay | Dead band | Typical real alarm delay |
+|---|---|---|---|---|
+| Fridge temperature (2.5 / 5.5 °C) | 10 s | 10 s | 0.2 °C | 10–15 min |
+| Freezer temperature (−90 / −70 °C) | 10 s | 10 s | 1.0 °C | 15 min |
+| Incubator air temperature (35.5 / 38 °C) | 10 s | 10 s | 0.2 °C | a few minutes |
+| Backup battery (< 30 %) | 5 s | 10 s | 5 % | immediate to a few minutes |
+
+Alerts are shown on screen only. Nobody is notified by phone or e-mail yet, and there is no escalation. There is no login yet, so the name entered when acknowledging is self-declared.
+
+## Incident test
+
+### How to run it
+
+1. Start PostgreSQL, the backend and the frontend as usual (`start-app.cmd`).
+2. Stop the normal simulators, then start them with a fault scenario. Run each command in its own terminal, from the project folder:
+
+   ```powershell
+   cd network
+   .\.venv\Scripts\python.exe simulator\modbus_machine_simulator.py --scenario power-failure
+   .\.venv\Scripts\python.exe gateway\modbus_edge_gateway.py
+   .\.venv\Scripts\python.exe simulator\rest_equipment_simulator.py --scenario power-failure
+   ```
+
+   Other scenarios: `warm-excursion` (fridge only) and `temperature-excursion` (freezer and incubator).
+3. Watch the Overview page, or call `GET /api/v1/incidents?status=ALL&limit=50`.
+4. To go back to normal, restart the simulators without `--scenario`.
+
+The power-failure scenario repeats every 120 seconds: 45 seconds without mains power, then 75 seconds of recovery. (Before the alarm delays were added it was 30 s out of 90 s; the outage was made longer so the delayed alarms still open.)
+
+To test acknowledgement, click *Acknowledge* on an alert in *Open alerts*, enter a name and a comment, then open *Alerts → Audit trail* on that incident.
+
+### Test 1: without alarm delays (3 cycles over 4 minutes)
+
+The test recorded 80 samples of `/api/v1/incidents` and the latest readings, with no request errors.
+
+| Machine | Rule | Opened? | Value that opened it | Resolved after mains returned |
+|---|---|---|---|---|
+| Blood refrigerator | High temperature (> 5.5 °C) | ✅ every cycle | 5.9 / 5.7 / 5.8 °C | ✅ within about 5–15 s |
+| Ultra-low temperature freezer | Warm chamber | ❌ no | warmed only to about −76 °C | — |
+| Neonatal incubator | Low air temperature (< 35.5 °C) | ✅ every cycle | 35.37 / 35.47 / 35.42 °C | ✅ within about 5–15 s |
+| All three | Backup battery low (< 30 %) | ✅ every cycle | 25–28 % | ✅ once the battery recharged |
+
+- 14 incidents were opened in total. All of them were `RESOLVED` at the end.
+- Each machine reported `powerSource = BATTERY` during the outage and `MAINS` afterwards.
+- The dashboard showed each alarm live: the tile turned orange and moved to the front, the alert appeared under *Active alerts*, and the bell counter went up.
+- The freezer not alarming is correct. A ULT freezer stays cold for hours without power, so a 30-second outage should not trigger a temperature alarm.
+
+### What the test shows
+
+- **The alert chain works end to end:** simulator → gateway/REST → rule check → incident → live dashboard → history.
+- **Alerts flapped without an alarm delay.** An incident opens on the first reading outside the limit and closes on the first reading back inside. Incidents were very short: one closed after only about 5 seconds, so a value hovering at the limit would open and close an incident with every reading. This led to the alarm delays, dead band and acknowledgement described in [How alerts work](#how-alerts-work); see test 2.
+- **There is no separate power-failure alarm.** The outage is only noticed indirectly, through temperature or battery rules. A rule on `powerSource = BATTERY` would alarm immediately. It needs a new rule type for text values; today's rules only compare numbers.
+
+### Test 2: with alarm delays, dead band and acknowledgement (2 cycles)
+
+Same scenario after migration `V7`, with the 45-second outage. Times are local (CET) on 5 Dec 2026.
+
+| Machine | Rule | Outside limit since | Alarm opened | Delay | Back to normal | First value / worst value |
+|---|---|---|---|---|---|---|
+| Blood refrigerator | High temperature (> 5.5 °C) | 19:29:37 | 19:29:47 | 10 s | 19:30:12 | 5.7 / 6.7 °C |
+| Neonatal incubator | Low air temperature (< 35.5 °C) | 19:29:40 | 19:29:50 | 10 s | 19:30:13 | 35.47 / 34.8 °C |
+| All three | Backup battery low (< 30 %) | 19:29:50–52 | 19:29:56–57 | 5–6 s | 19:30:27 | 20–28 / 12–13 % |
+| Blood refrigerator | High temperature | 19:31:38 | 19:31:48 | 10 s | 19:32:13 | 5.9 / 6.9 °C |
+| Neonatal incubator | Low air temperature | 19:31:43 | 19:31:54 | 11 s | 19:32:14 | 35.41 / 34.7 °C |
+| All three | Backup battery low | 19:31:52–53 | 19:31:58 | 5–6 s | 19:32:28 | 20–28 / 12–13 % |
+
+- **Exactly one incident per rule per outage:** 10 incidents in 2 cycles, no duplicates. Each stayed open 20–31 s, compared with as little as about 5 s in test 1.
+- Every alarm opened only after its delay (10 s for temperature, 5 s for the battery, plus up to one reading interval).
+- Every alarm closed only after the value had been past the dead band for the clear delay (10 s).
+- The freezer again warmed only to about −74.5 °C, so it correctly raised no temperature alarm.
+- **Acknowledgement:** the first fridge alert was acknowledged in the dashboard as "Test operator" with a comment. It then left *Open alerts*, the counter dropped from 5 to 4, and its audit trail showed *Alarm opened → Back to normal → Acknowledged* with the name and comment.
+- **Acknowledged while still active:** a fridge high-temperature alert was acknowledged 3 s after it opened. It stayed in *Open alerts* as *Active · acknowledged* and closed by itself when the fridge was back to normal 28 s later. Its trail: *Alarm opened → Acknowledged → Back to normal*.
+- The API refused a second acknowledgement (`409`), a blank comment (`400`) and an unknown incident (`404`). The audit table has database triggers that reject `UPDATE`, `DELETE` and `TRUNCATE`. Their presence was checked, but this test did not try to change the table.
+- The other alerts from this test are still waiting for acknowledgement, which is the intended behaviour: someone has to review them.
+
