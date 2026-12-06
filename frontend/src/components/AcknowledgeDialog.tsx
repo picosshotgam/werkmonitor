@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Alert } from '../types/monitoring'
-import { ALERT_STATE_LABELS, alertState, limitLabel } from '../utils/alerts'
+import { ALERT_STATE_LABELS, alertState, alertValueText, limitLabel } from '../utils/alerts'
 import { formatTimestamp, formatValueWithUnit } from '../utils/formatters'
+import { rememberOperatorName, storedOperatorName } from '../utils/operatorName'
 
-const NAME_STORAGE_KEY = 'werkmonitor.acknowledgedBy'
 const COMMENT_MAX_LENGTH = 500
 
 type AcknowledgeDialogProps = {
@@ -14,21 +14,13 @@ type AcknowledgeDialogProps = {
   onClose: () => void
 }
 
-function storedName() {
-  try {
-    return window.localStorage.getItem(NAME_STORAGE_KEY) ?? ''
-  } catch {
-    return ''
-  }
-}
-
 /**
  * Records who has seen an alert and what they checked or did. The entry goes into the incident's
  * audit trail and cannot be changed afterwards.
  */
 export default function AcknowledgeDialog({ alert, onAcknowledge, onClose }: AcknowledgeDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const [name, setName] = useState(storedName)
+  const [name, setName] = useState(storedOperatorName)
   const [comment, setComment] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
@@ -60,11 +52,7 @@ export default function AcknowledgeDialog({ alert, onAcknowledge, onClose }: Ack
     setError(null)
     try {
       await onAcknowledge(alert.id, trimmedName, trimmedComment)
-      try {
-        window.localStorage.setItem(NAME_STORAGE_KEY, trimmedName)
-      } catch {
-        // Remembering the name is only a convenience.
-      }
+      rememberOperatorName(trimmedName)
       close()
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : 'The alert could not be acknowledged.')
@@ -96,7 +84,7 @@ export default function AcknowledgeDialog({ alert, onAcknowledge, onClose }: Ack
               <div>
                 <dt>Worst value</dt>
                 <dd>
-                  {formatValueWithUnit(alert.peakValue, alert.unit)} ({limitLabel(alert)}{' '}
+                  {alertValueText(alert, alert.peakValue)} ({limitLabel(alert)}{' '}
                   {formatValueWithUnit(alert.thresholdValue, alert.unit)})
                 </dd>
               </div>

@@ -99,6 +99,7 @@ public class IncidentQueryService {
                 incident.ruleName(),
                 incident.metricKey(),
                 incident.operator(),
+                incident.referenceMetricKey(),
                 incident.thresholdValue(),
                 incident.unit(),
                 incident.severity(),
@@ -128,12 +129,15 @@ public class IncidentQueryService {
                 rule.name(),
                 rule.metricKey(),
                 rule.operator(),
+                rule.referenceMetricKey(),
                 rule.thresholdValue(),
                 rule.unit(),
                 rule.severity(),
                 rule.alarmDelaySeconds(),
                 rule.clearDelaySeconds(),
-                rule.deadband()
+                rule.deadband(),
+                rule.conditionMetricKey(),
+                rule.conditionValue()
         );
     }
 
@@ -143,6 +147,7 @@ public class IncidentQueryService {
                 incident.ruleName(),
                 incident.metricKey(),
                 incident.operator(),
+                incident.referenceMetricKey(),
                 incident.thresholdValue(),
                 incident.unit(),
                 incident.severity(),

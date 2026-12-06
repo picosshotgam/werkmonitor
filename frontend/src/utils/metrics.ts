@@ -1,4 +1,5 @@
 import type { EquipmentOverview, IncidentRule, MeasurementBatch, Metric } from '../types/monitoring'
+import { formatLabel, formatValueWithUnit } from './formatters'
 
 export const FRESH_READING_WINDOW_MS = 30_000
 
@@ -12,10 +13,12 @@ const PRIMARY_TEMPERATURE_KEYS = ['internalTemperature', 'chamberTemperature', '
  */
 const METRIC_ORDER = [
   ...PRIMARY_TEMPERATURE_KEYS,
+  'skinTemperature',
   'relativeHumidity',
   'heaterOutputPercent',
   'backupBatteryLevel',
   'ambientTemperature',
+  'controlMode',
   'setpointTemperature',
   'doorStatus',
   'doorOpen',
@@ -25,6 +28,10 @@ const METRIC_ORDER = [
 ]
 
 export const SETPOINT_KEY = 'setpointTemperature'
+/** The incubator's control mode: AIR (controls on air temperature) or SKIN (on the skin probe). */
+export const CONTROL_MODE_KEY = 'controlMode'
+const SKIN_TEMPERATURE_KEY = 'skinTemperature'
+export const DEVIATES_FROM = 'DEVIATES_FROM'
 export const BATTERY_KEY = 'backupBatteryLevel'
 
 export function compareMetricKeys(first: string, second: string) {
@@ -42,8 +49,10 @@ export function sortedEntries(measurements: Record<string, Metric> | undefined) 
   return Object.entries(measurements ?? {}).sort(([first], [second]) => compareMetricKeys(first, second))
 }
 
+/** In skin mode the incubator controls on the skin probe, so that is the value that matters. */
 export function primaryTemperatureKey(measurements: Record<string, Metric> | undefined) {
   if (!measurements) return undefined
+  if (measurements[CONTROL_MODE_KEY]?.value === 'SKIN' && SKIN_TEMPERATURE_KEY in measurements) return SKIN_TEMPERATURE_KEY
   return PRIMARY_TEMPERATURE_KEYS.find((key) => key in measurements)
 }
 
@@ -66,8 +75,68 @@ export function rulesForMetric(rules: IncidentRule[], metricKey: string) {
   return rules.filter((rule) => rule.metricKey === metricKey)
 }
 
-export function breachesRule(rule: IncidentRule, value: number) {
+/** Whether the rule's mode condition holds for this reading (always, if it has none). */
+export function ruleApplies(rule: IncidentRule, measurements: Record<string, Metric> | undefined) {
+  if (!rule.conditionMetricKey) return true
+  const value = measurements?.[rule.conditionMetricKey]?.value
+  return value !== undefined && String(value) === rule.conditionValue
+}
+
+/** The value the rule checks: the metric, or for DEVIATES_FROM the metric minus its reference. */
+export function ruleValue(rule: IncidentRule, measurements: Record<string, Metric> | undefined) {
+  const value = numericValue(measurements?.[rule.metricKey])
+  if (value === null || rule.operator !== DEVIATES_FROM) return value
+  const reference = numericValue(rule.referenceMetricKey ? measurements?.[rule.referenceMetricKey] : undefined)
+  return reference === null ? null : value - reference
+}
+
+export function breachesRule(rule: IncidentRule, measurements: Record<string, Metric> | undefined) {
+  const value = ruleValue(rule, measurements)
+  if (value === null || !ruleApplies(rule, measurements)) return false
+  if (rule.operator === DEVIATES_FROM) return Math.abs(value) > rule.thresholdValue
   return rule.operator === 'GREATER_THAN' ? value > rule.thresholdValue : value < rule.thresholdValue
+}
+
+/**
+ * The metric's alarm limits as absolute values for this reading: fixed limits, and setpoint ± the
+ * allowed deviation for deviation rules that apply in the current mode. The tightest limit wins.
+ */
+export function alarmBounds(rules: IncidentRule[], metricKey: string, measurements: Record<string, Metric> | undefined) {
+  let low: number | undefined
+  let high: number | undefined
+  const addLow = (value: number) => { low = low === undefined ? value : Math.max(low, value) }
+  const addHigh = (value: number) => { high = high === undefined ? value : Math.min(high, value) }
+  for (const rule of rulesForMetric(rules, metricKey)) {
+    if (!ruleApplies(rule, measurements)) continue
+    if (rule.operator === 'GREATER_THAN') addHigh(rule.thresholdValue)
+    else if (rule.operator === 'LESS_THAN') addLow(rule.thresholdValue)
+    else if (rule.operator === DEVIATES_FROM && rule.referenceMetricKey) {
+      const reference = numericValue(measurements?.[rule.referenceMetricKey])
+      if (reference === null) continue
+      addLow(reference - rule.thresholdValue)
+      addHigh(reference + rule.thresholdValue)
+    }
+  }
+  return { low, high }
+}
+
+/** "> 38 °C", "< 2.5 °C" or "± 1 °C from setpoint". */
+export function ruleLimitText(rule: Pick<IncidentRule, 'operator' | 'thresholdValue' | 'unit' | 'referenceMetricKey'>) {
+  const limit = formatValueWithUnit(rule.thresholdValue, rule.unit)
+  if (rule.operator === DEVIATES_FROM) return `± ${limit} from ${referenceLabel(rule.referenceMetricKey)}`
+  return `${rule.operator === 'GREATER_THAN' ? '>' : '<'} ${limit}`
+}
+
+export function referenceLabel(metricKey: string | null | undefined) {
+  if (!metricKey) return 'reference'
+  return metricKey === SETPOINT_KEY ? 'setpoint' : formatLabel(metricKey).toLowerCase()
+}
+
+/** "air mode only" for a rule limited to controlMode = AIR; empty when it always applies. */
+export function ruleConditionText(rule: IncidentRule) {
+  if (!rule.conditionMetricKey || !rule.conditionValue) return ''
+  if (rule.conditionMetricKey === CONTROL_MODE_KEY) return `${formatLabel(rule.conditionValue).toLowerCase()} mode only`
+  return `only when ${formatLabel(rule.conditionMetricKey).toLowerCase()} is ${formatLabel(rule.conditionValue)}`
 }
 
 export type ConnectionStatus = 'awaiting' | 'live' | 'stale'

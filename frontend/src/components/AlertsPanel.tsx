@@ -1,5 +1,5 @@
 import type { Alert } from '../types/monitoring'
-import { ALERT_STATE_LABELS, alertState, limitLabel, needsAcknowledgement } from '../utils/alerts'
+import { ALERT_STATE_LABELS, alertState, alertValueText, limitLabel, needsAcknowledgement } from '../utils/alerts'
 import { formatLabel, formatRelativeTime, formatValueWithUnit } from '../utils/formatters'
 import { CheckIcon } from './Icons'
 import { metricIcon } from './metricIcon'
@@ -48,9 +48,9 @@ export default function AlertsPanel({ alerts, error, onSelectMachine, onAcknowle
                   <span className="alert-text">
                     <strong>{alert.ruleName}</strong>
                     <span>
-                      {alert.machineId} · {formatValueWithUnit(alert.latestValue, alert.unit)}{' '}
+                      {alert.machineId} · {alertValueText(alert, alert.latestValue)}{' '}
                       ({limitLabel(alert)} {formatValueWithUnit(alert.thresholdValue, alert.unit)}) · worst{' '}
-                      {formatValueWithUnit(alert.peakValue, alert.unit)}
+                      {alertValueText(alert, alert.peakValue)}
                     </span>
                     <span className={`alert-state alert-state-${state}`}>{ALERT_STATE_LABELS[state]}</span>
                     <span className="alert-time">

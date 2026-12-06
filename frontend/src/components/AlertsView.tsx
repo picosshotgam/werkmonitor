@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useState } from 'react'
 import { fetchIncidentEvents } from '../hooks/useMonitoring'
 import type { Alert, IncidentEvent } from '../types/monitoring'
-import { ALERT_STATE_LABELS, ALERT_STATE_TONES, alertState, needsAcknowledgement } from '../utils/alerts'
-import { formatLabel, formatPreciseTimestamp, formatTimestamp, formatValueWithUnit } from '../utils/formatters'
+import { ALERT_STATE_LABELS, ALERT_STATE_TONES, alertState, alertValueText, needsAcknowledgement } from '../utils/alerts'
+import { ruleLimitText } from '../utils/metrics'
+import { formatLabel, formatPreciseTimestamp, formatTimestamp } from '../utils/formatters'
 
 type AlertsViewProps = {
   alerts: Alert[]
@@ -60,11 +61,11 @@ export default function AlertsView({ alerts, error, onSelectMachine, onAcknowled
                     <td>
                       {alert.ruleName}
                       <span className="cell-sub">
-                        {alert.operator === 'GREATER_THAN' ? '>' : '<'} {formatValueWithUnit(alert.thresholdValue, alert.unit)}
+                        {ruleLimitText(alert)}
                       </span>
                     </td>
                     <td>{formatLabel(alert.severity)}</td>
-                    <td className="numeric-cell">{formatValueWithUnit(alert.peakValue, alert.unit)}</td>
+                    <td className="numeric-cell">{alertValueText(alert, alert.peakValue)}</td>
                     <td>
                       <time dateTime={alert.conditionStartedAt}>{formatTimestamp(alert.conditionStartedAt)}</time>
                       <span className="cell-sub">alarm {formatTimestamp(alert.openedAt)}</span>
@@ -152,7 +153,7 @@ function AuditTrail({ alert }: { alert: Alert }) {
           <strong>{EVENT_LABELS[event.eventType]}</strong>
           <span>
             by {event.actor}
-            {event.value != null && ` · ${formatValueWithUnit(event.value, alert.unit)}`}
+            {event.value != null && ` · ${alertValueText(alert, event.value)}`}
             {event.comment && ` · ${event.comment}`}
           </span>
         </li>

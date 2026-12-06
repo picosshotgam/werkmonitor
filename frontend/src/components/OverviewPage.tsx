@@ -7,11 +7,14 @@ import {
   connectionStatus,
   machineCondition,
   numericValue,
+  alarmBounds,
   primaryTemperatureKey,
-  rulesForMetric,
 } from '../utils/metrics'
 import AlertsPanel from './AlertsPanel'
 import { needsAcknowledgement } from '../utils/alerts'
+import { doorKey, isDoorOpenValue, machineDoorState } from '../utils/door'
+import type { DoorState } from '../utils/door'
+import DoorOpenBadge from './DoorOpenBadge'
 import { ChevronRightIcon, MachineIcon, WarningIcon } from './Icons'
 import Sparkline from './Sparkline'
 
@@ -19,7 +22,6 @@ type StatusGroup = 'alarm' | 'nodata' | 'normal'
 type Filter = 'all' | StatusGroup
 
 const SPARKLINE_POINTS = 40
-const DOOR_KEYS = ['doorStatus', 'doorOpen', 'accessDoorOpen']
 const GROUP_ORDER: Record<StatusGroup, number> = { alarm: 0, nodata: 1, normal: 2 }
 
 const STREAM_LABELS: Record<StreamState, string> = {
@@ -72,6 +74,8 @@ export default function OverviewPage({
       GROUP_ORDER[groups.get(first.machineId)!] - GROUP_ORDER[groups.get(second.machineId)!]
       || first.displayName.localeCompare(second.displayName))
 
+  const doors = new Map(equipment.map((item) => [item.machineId, machineDoorState(item, details[item.machineId], now)]))
+  const openDoors = equipment.filter((item) => doors.get(item.machineId)?.open)
   const liveCount = equipment.filter((item) => connectionStatus(item.latestReading, now) === 'live').length
   const lastAlarm = alerts.reduce<string | null>(
     (latest, alert) => (!latest || alert.openedAt > latest ? alert.openedAt : latest),
@@ -102,12 +106,32 @@ export default function OverviewPage({
         ))}
       </section>
 
+      {/* The live region holds only the machine names, so it speaks when a door opens or closes, not every second. */}
+      <p className="visually-hidden" aria-live="polite">
+        {openDoors.length > 0 ? `Door open: ${openDoors.map((item) => item.displayName).join(', ')}` : ''}
+      </p>
+      {openDoors.length > 0 && (
+        <section className="door-strip" aria-label="Open doors">
+          <span className="door-strip-title">Open now</span>
+          {openDoors.map((item) => (
+            <button type="button" key={item.machineId} className="door-strip-item" onClick={() => onOpenMachine(item.machineId)}>
+              <span className="door-strip-name">
+                <strong>{item.displayName}</strong>
+                <span>{item.machineId}</span>
+              </span>
+              <DoorOpenBadge state={doors.get(item.machineId) ?? null} now={now} />
+            </button>
+          ))}
+        </section>
+      )}
+
       <section className="machine-tiles" aria-label="Machines">
         {visible.map((item) => (
           <MachineTile
             key={item.machineId}
             machine={item}
             detail={details[item.machineId]}
+            door={doors.get(item.machineId) ?? null}
             alerts={alerts.filter((alert) => alert.machineId === item.machineId)}
             onOpen={() => onOpenMachine(item.machineId)}
             now={now}
@@ -152,12 +176,13 @@ export default function OverviewPage({
 type MachineTileProps = {
   machine: EquipmentOverview
   detail: MachineDetail | undefined
+  door: DoorState | null
   alerts: Alert[]
   onOpen: () => void
   now: number
 }
 
-function MachineTile({ machine, detail, alerts, onOpen, now }: MachineTileProps) {
+function MachineTile({ machine, detail, door, alerts, onOpen, now }: MachineTileProps) {
   const condition = machineCondition(machine, now)
   const measurements = machine.latestReading?.measurements
   const temperatureKey = primaryTemperatureKey(measurements)
@@ -165,11 +190,9 @@ function MachineTile({ machine, detail, alerts, onOpen, now }: MachineTileProps)
   const temperatureValue = numericValue(temperature)
   const battery = numericValue(measurements?.[BATTERY_KEY])
   const power = measurements?.powerSource
-  const doorKey = DOOR_KEYS.find((key) => measurements && key in measurements)
-  const door = doorKey ? measurements?.[doorKey] : undefined
-  const limits = temperatureKey ? rulesForMetric(detail?.rules ?? [], temperatureKey) : []
-  const low = limits.find((rule) => rule.operator === 'LESS_THAN')
-  const high = limits.find((rule) => rule.operator === 'GREATER_THAN')
+  const latestDoorKey = doorKey(machine.latestReading)
+  const doorValue = latestDoorKey ? measurements?.[latestDoorKey]?.value : undefined
+  const { low, high } = temperatureKey ? alarmBounds(detail?.rules ?? [], temperatureKey, measurements) : {}
   const history = temperatureKey
     ? (detail?.readings ?? [])
       .slice(0, SPARKLINE_POINTS)
@@ -189,9 +212,12 @@ function MachineTile({ machine, detail, alerts, onOpen, now }: MachineTileProps)
         <ChevronRightIcon className="icon tile-chevron" />
       </span>
 
-      <span className={`tile-status status-text-${condition.tone}`}>
-        {condition.tone === 'warning' ? <WarningIcon /> : <span className="status-dot" aria-hidden="true" />}
-        {condition.label}
+      <span className="tile-status-row">
+        <span className={`tile-status status-text-${condition.tone}`}>
+          {condition.tone === 'warning' ? <WarningIcon /> : <span className="status-dot" aria-hidden="true" />}
+          {condition.label}
+        </span>
+        <DoorOpenBadge state={door} now={now} />
       </span>
 
       <span className="tile-reading">
@@ -203,7 +229,7 @@ function MachineTile({ machine, detail, alerts, onOpen, now }: MachineTileProps)
       </span>
       <span className="tile-caption">
         {temperatureKey ? formatLabel(temperatureKey) : 'Temperature'}
-        {low && high && ` · range ${formatMetricValue(low.thresholdValue)} to ${formatValueWithUnit(high.thresholdValue, high.unit)}`}
+        {low !== undefined && high !== undefined && ` · range ${formatMetricValue(low)} to ${formatValueWithUnit(high, temperature?.unit)}`}
       </span>
 
       <span className="tile-facts">
@@ -214,7 +240,7 @@ function MachineTile({ machine, detail, alerts, onOpen, now }: MachineTileProps)
         </span>
         <span>
           <span className="tile-fact-label">Door</span>
-          {door ? formatDoor(door.value) : '—'}
+          {latestDoorKey ? formatDoor(doorValue) : '—'}
         </span>
         <span>
           <span className="tile-fact-label">Last reading</span>
@@ -237,7 +263,7 @@ function MachineTile({ machine, detail, alerts, onOpen, now }: MachineTileProps)
 }
 
 function formatDoor(value: unknown) {
-  if (value === true || value === 'OPEN') return 'Open'
+  if (isDoorOpenValue(value)) return 'Open'
   if (value === false || value === 'CLOSED') return 'Closed'
   return String(value)
 }

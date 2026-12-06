@@ -11,6 +11,9 @@ import java.util.UUID;
  * @param deadband           how far back inside the limit the value must go to count as back in range
  * @param pendingBreachSince first reading outside the limit while the alarm delay runs, or null
  * @param pendingClearSince  first reading back in range while the clear delay runs, or null
+ * @param referenceMetricKey for DEVIATES_FROM: the metric compared with, e.g. setpointTemperature;
+ *                           the rule then checks value minus reference against ± thresholdValue
+ * @param conditionMetricKey the rule applies only while this metric equals conditionValue, or null
  */
 public record IncidentRule(
         UUID id,
@@ -18,6 +21,7 @@ public record IncidentRule(
         String name,
         String metricKey,
         String operator,
+        String referenceMetricKey,
         double thresholdValue,
         String unit,
         String severity,
@@ -27,6 +31,19 @@ public record IncidentRule(
         double deadband,
         Instant pendingBreachSince,
         Double pendingBreachValue,
-        Instant pendingClearSince
+        Instant pendingClearSince,
+        String conditionMetricKey,
+        String conditionValue
 ) {
+    /** Which way a value is worse, for an incident's worst ("peak") value. */
+    public enum Worse { HIGHER, LOWER, FURTHER_FROM_ZERO }
+
+    public Worse worse() {
+        return switch (operator) {
+            case "GREATER_THAN" -> Worse.HIGHER;
+            case "LESS_THAN" -> Worse.LOWER;
+            case "DEVIATES_FROM" -> Worse.FURTHER_FROM_ZERO;
+            default -> throw new IllegalStateException("Unsupported incident comparison operator: " + operator);
+        };
+    }
 }

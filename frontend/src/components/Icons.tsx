@@ -71,3 +71,11 @@ export const WarningIcon = (props: IconProps) => (
 export const CheckIcon = (props: IconProps) => (
   <Svg {...props}><path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>
 )
+
+export const DoorIcon = (props: IconProps) => (
+  <Svg {...props}><path d="M5 20.5h14" /><path d="M7 20.5V4.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16" /><path d="M14 12v.01" /></Svg>
+)
+
+export const DoorOpenIcon = (props: IconProps) => (
+  <Svg {...props}><path d="M4 20.5h16" /><path d="M6 20.5V4.5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v16" /><path d="M6 3.8l7 2.2v15" /><path d="M10.5 12.5v.01" /></Svg>
+)

@@ -10,6 +10,7 @@ import json
 import math
 import random
 import time
+from functools import partial
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
@@ -20,7 +21,16 @@ CYCLE_SECONDS = 120.0
 EVENT_SECONDS = 45.0
 
 FREEZER_SETPOINT_C = -80.0
-INCUBATOR_SETPOINT_C = 36.8
+# In the door-left-open scenario the freezer door stays open this long in each cycle.
+DOOR_LEFT_OPEN_SECONDS = 75.0
+# Backup battery: about 13.2 V fully charged, 11.8 V empty (a 12 V alarm battery).
+BATTERY_FULL_VOLTS = 13.2
+BATTERY_EMPTY_VOLTS = 11.8
+# Date the backup battery is due for replacement, as the freezer's own display reports it.
+BATTERY_REPLACE_DUE = "2027-12-01"
+# The incubator controls either on air temperature (air mode) or on a skin probe (skin mode);
+# the set temperature means the air or the skin target, as on the incubator's own display.
+INCUBATOR_SETPOINT_C = {"air": 36.8, "skin": 36.5}
 
 
 def parse_args() -> argparse.Namespace:
@@ -29,9 +39,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--interval-seconds", type=float, default=2.0)
     parser.add_argument(
         "--scenario",
-        choices=("normal", "temperature-excursion", "power-failure"),
+        choices=("normal", "temperature-excursion", "power-failure", "door-left-open"),
         default="normal",
-        help="Normal operation, a repeating demo temperature excursion, or a repeating mains power failure.",
+        help=(
+            "Normal operation, a repeating demo temperature excursion, a repeating mains power failure, "
+            "or a freezer door left open for 75 s of every 120 s."
+        ),
+    )
+    parser.add_argument(
+        "--incubator-mode",
+        choices=("air", "skin"),
+        default="air",
+        help="Incubator control mode: air temperature (default) or skin temperature.",
     )
     return parser.parse_args()
 
@@ -54,10 +73,26 @@ def power_label(mains_power: bool) -> str:
     return "MAINS" if mains_power else "BATTERY"
 
 
+def freezer_door_open(elapsed: float, scenario: str) -> bool:
+    """Short routine openings (5 s a minute); in door-left-open, also one long opening per cycle."""
+    if scenario == "door-left-open" and elapsed % CYCLE_SECONDS < DOOR_LEFT_OPEN_SECONDS:
+        return True
+    return 18 <= elapsed % 60 < 23
+
+
 def freezer_reading(state: MachineState, elapsed: float, interval: float, scenario: str, in_event: bool) -> dict:
     mains_power = not (scenario == "power-failure" and in_event)
     update_battery(state, mains_power, interval)
     ambient_c = 22.5 + math.sin(elapsed / 110) * 0.7 + random.uniform(-0.1, 0.1)
+
+    # Door timer, like the "last open" value on the freezer's own display.
+    door_open = freezer_door_open(elapsed, scenario)
+    if door_open:
+        state.extra.setdefault("door_open_since", elapsed)
+        door_open_seconds = elapsed - state.extra["door_open_since"]
+    else:
+        state.extra.pop("door_open_since", None)
+        door_open_seconds = 0.0
 
     if scenario == "temperature-excursion" and in_event:
         compressor_running = True
@@ -65,42 +100,81 @@ def freezer_reading(state: MachineState, elapsed: float, interval: float, scenar
     elif not mains_power:
         compressor_running = False
         state.temperature_c += (ambient_c - state.temperature_c) * 0.0012 * interval
+    elif door_open:
+        # Warm room air flows in while the door is open; the compressor runs flat out.
+        compressor_running = True
+        state.temperature_c += (ambient_c - state.temperature_c) * 0.0008 * interval
     else:
         target_c = FREEZER_SETPOINT_C + math.sin(elapsed / 38) * 0.25
         state.temperature_c += (target_c - state.temperature_c) * min(1.0, 0.2 * interval)
         compressor_running = 10 <= elapsed % 50 < 40 or state.temperature_c > FREEZER_SETPOINT_C + 1
+
+    battery_volts = BATTERY_EMPTY_VOLTS + (BATTERY_FULL_VOLTS - BATTERY_EMPTY_VOLTS) * state.battery_percent / 100
 
     return {
         "chamberTemperature": {"value": round(state.temperature_c + random.uniform(-0.08, 0.08), 2), "unit": "°C"},
         "setpointTemperature": {"value": FREEZER_SETPOINT_C, "unit": "°C"},
         "ambientTemperature": {"value": round(ambient_c, 1), "unit": "°C"},
         "backupBatteryLevel": {"value": round(state.battery_percent), "unit": "%"},
-        "doorOpen": {"value": 18 <= elapsed % 60 < 23},
+        "backupBatteryVoltage": {"value": round(battery_volts, 1), "unit": "V"},
+        "batteryReplaceDue": {"value": BATTERY_REPLACE_DUE},
+        "doorOpen": {"value": door_open},
+        "doorOpenSeconds": {"value": round(door_open_seconds), "unit": "s"},
         "compressorState": {"value": "RUNNING" if compressor_running else "IDLE"},
         "powerSource": {"value": power_label(mains_power)},
     }
 
 
-def incubator_reading(state: MachineState, elapsed: float, interval: float, scenario: str, in_event: bool) -> dict:
+def incubator_reading(
+    state: MachineState, elapsed: float, interval: float, scenario: str, in_event: bool, mode: str = "air"
+) -> dict:
     mains_power = not (scenario == "power-failure" and in_event)
     update_battery(state, mains_power, interval)
     ambient_c = 24.0 + math.sin(elapsed / 140) * 0.6 + random.uniform(-0.1, 0.1)
+    setpoint_c = INCUBATOR_SETPOINT_C[mode]
+    excursion = scenario == "temperature-excursion" and in_event
+    skin_c = state.extra.setdefault("skin_c", 36.5)
 
-    if scenario == "temperature-excursion" and in_event:
-        heater_percent = 85.0
-        state.temperature_c = 38.5
-    elif not mains_power:
-        # Heater output is reduced on battery, so the air cools slowly.
+    if not mains_power:
+        # Heater output is reduced on battery, so the air cools slowly and the skin more slowly.
         heater_percent = 0.0
         state.temperature_c += (ambient_c - state.temperature_c) * 0.004 * interval
+        skin_target_c = 36.4 + (state.temperature_c - 36.8) * 0.4
+        skin_rate = 0.03
+    elif mode == "skin":
+        # The heater drives the air wherever it must to hold the skin at the setpoint.
+        if excursion:
+            # The skin probe has come loose: it reads low, so the heater runs at full power.
+            heater_percent = 100.0
+            air_target_c = 37.6
+            skin_target_c = setpoint_c - 0.8
+            skin_rate = 0.25
+        else:
+            air_target_c = 36.1 + math.sin(elapsed / 40) * 0.5
+            skin_target_c = setpoint_c + math.sin(elapsed / 29) * 0.08
+            skin_rate = 0.2
+            heater_percent = 40 + math.sin(elapsed / 17) * 8 + max(0.0, air_target_c - state.temperature_c) * 20
+        state.temperature_c += (air_target_c - state.temperature_c) * min(1.0, 0.1 * interval)
+    elif excursion:
+        heater_percent = 85.0
+        state.temperature_c = 38.5
+        skin_target_c = 36.4 + (state.temperature_c - 36.8) * 0.4
+        skin_rate = 0.03
     else:
-        target_c = INCUBATOR_SETPOINT_C + math.sin(elapsed / 32) * 0.15
+        target_c = setpoint_c + math.sin(elapsed / 32) * 0.15
         state.temperature_c += (target_c - state.temperature_c) * min(1.0, 0.2 * interval)
         heater_percent = 42 + math.sin(elapsed / 17) * 8 + max(0.0, target_c - state.temperature_c) * 20
+        skin_target_c = 36.4 + (state.temperature_c - 36.8) * 0.4
+        skin_rate = 0.03
+
+    skin_c += (skin_target_c - skin_c) * min(1.0, skin_rate * interval)
+    state.extra["skin_c"] = skin_c
 
     return {
+        "controlMode": {"value": mode.upper()},
         "airTemperature": {"value": round(state.temperature_c + random.uniform(-0.08, 0.08), 2), "unit": "°C"},
-        "setpointTemperature": {"value": INCUBATOR_SETPOINT_C, "unit": "°C"},
+        "skinTemperature": {"value": round(skin_c + random.uniform(-0.03, 0.03), 2), "unit": "°C"},
+        "setpointTemperature": {"value": setpoint_c, "unit": "°C"},
         "relativeHumidity": {"value": round(55 + math.sin(elapsed / 25) * 2 + random.uniform(-0.5, 0.5), 1), "unit": "%RH"},
         "heaterOutputPercent": {"value": round(min(100.0, heater_percent)), "unit": "%"},
         "ambientTemperature": {"value": round(ambient_c, 1), "unit": "°C"},
@@ -136,11 +210,11 @@ def main() -> None:
     sequences = {"ULT-001": start_sequence, "NICU-001": start_sequence}
     states = {
         "ULT-001": MachineState(temperature_c=FREEZER_SETPOINT_C),
-        "NICU-001": MachineState(temperature_c=INCUBATOR_SETPOINT_C),
+        "NICU-001": MachineState(temperature_c=INCUBATOR_SETPOINT_C[args.incubator_mode]),
     }
-    builders = {"ULT-001": freezer_reading, "NICU-001": incubator_reading}
+    builders = {"ULT-001": freezer_reading, "NICU-001": partial(incubator_reading, mode=args.incubator_mode)}
     print(
-        f"Sending synthetic ULT freezer and neonatal incubator readings (scenario: {args.scenario}). "
+        f"Sending synthetic ULT freezer and neonatal incubator readings (scenario: {args.scenario}, incubator mode: {args.incubator_mode}). "
         "Press Ctrl+C to stop.",
         flush=True,
     )

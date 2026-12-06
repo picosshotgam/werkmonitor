@@ -34,10 +34,15 @@ export type IncidentRule = {
   id: string
   name: string
   metricKey: string
+  /** GREATER_THAN, LESS_THAN, or DEVIATES_FROM (value minus `referenceMetricKey`, outside ± threshold). */
   operator: string
+  referenceMetricKey?: string | null
   thresholdValue: number
   unit?: string | null
   severity: string
+  /** The rule applies only while this metric equals `conditionValue`, e.g. controlMode = AIR. */
+  conditionMetricKey?: string | null
+  conditionValue?: string | null
   /** Seconds the value must stay outside the limit before an incident opens. */
   alarmDelaySeconds: number
   /** Seconds the value must stay back in range before the incident resolves. */
@@ -58,6 +63,8 @@ export type Incident = {
   ruleName: string
   metricKey: string
   operator: string
+  /** For DEVIATES_FROM: the values are differences from this metric (e.g. −0.8 °C from the setpoint). */
+  referenceMetricKey?: string | null
   thresholdValue: number
   unit?: string | null
   severity: string
@@ -85,4 +92,31 @@ export type IncidentEvent = {
   actor: string
   value?: number | null
   comment?: string | null
+}
+
+/** Counters like a ULT freezer's own status screen; "since reset" counts from `since`. */
+export type EquipmentStatistics = {
+  machineId: string
+  /** The last reset, or null if the counters were never reset (then all stored readings count). */
+  since: string | null
+  resetBy: string | null
+  resetComment: string | null
+  temperature: {
+    metricKey: string
+    unit: string | null
+    minSinceReset: number | null
+    maxSinceReset: number | null
+    min24h: number | null
+    max24h: number | null
+  }
+  /** Null when the machine reports no door state. */
+  door: {
+    metricKey: string
+    openingCount: number
+    lastOpenSeconds: number | null
+    averageOpenSeconds: number | null
+    longestOpenSeconds: number | null
+    currentlyOpen: boolean
+    openSince: string | null
+  } | null
 }

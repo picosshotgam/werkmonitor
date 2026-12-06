@@ -10,15 +10,15 @@ It ends with how alerts work and the result of an incident test.
 
 > **Scope.** WerkMonitor is a prototype. Every limit below is an example taken from guidelines or from one manufacturer's model. It is not an approved hospital alarm limit. Real limits come from the hospital's SOPs, the exact model's instructions, and the responsible transfusion, laboratory or neonatal team. The machine's own built-in alarm always stays the primary safety system. Sources are listed in [`../research/equipment-research-profiles.md`](../research/equipment-research-profiles.md).
 
-The diagrams are simplified drawings made for this project. Each section links a manufacturer's product page with photos of a real model. Those models are examples only, not necessarily the ones a hospital uses.
+Each section has a photo of a real machine of that type, and a simplified diagram drawn for this project. The fridge photo is the manufacturer's own; the freezer and incubator photos are from Wikimedia Commons under Creative Commons licences, credited under each photo. The models shown are examples only, not necessarily the ones a hospital uses.
 
 ---
 
 ## 1. Blood bank refrigerator (`BBR-001`)
 
-[![Photo: B Medical Systems B501 blood bank refrigerator](https://www.bmedicalsystems.com/en/wp-content/uploads/sites/2/2020/11/B501-side-close.png)](https://www.bmedicalsystems.com/en/product/b501/)
+<a href="https://www.bmedicalsystems.com/en/product/b501/"><img src="https://www.bmedicalsystems.com/en/wp-content/uploads/sites/2/2020/11/B501-side-close.png" alt="Photo: B Medical Systems B501 blood bank refrigerator" width="320"></a>
 
-*Example model: B Medical Systems B501 ([manufacturer page](https://www.bmedicalsystems.com/en/product/b501/)).*
+*Example model: B Medical Systems B501 blood bank refrigerator. Photo: B Medical Systems ([manufacturer page](https://www.bmedicalsystems.com/en/product/b501/)).*
 
 ### What it is for
 It stores blood products for transfusion, mainly red cell concentrates. The German Hämotherapie guideline (Richtlinie Hämotherapie) requires red cell concentrates to be kept at **+2 to +6 °C**, with the temperature monitored and documented. A typical setpoint is **+4 °C**. Too warm, and bacteria can grow in the bags. Too cold, and red cells can freeze and burst, which makes the blood unusable and dangerous to transfuse. Platelets (+20 to +24 °C) and frozen plasma (−25 °C or colder) are kept in other equipment.
@@ -41,18 +41,20 @@ The controller switches the compressor on and off to hold the setpoint. Opening 
 |---|---|---|---|
 | **Product temperature** (probe in a bottle of fluid that behaves like a blood bag) | This is the temperature the blood actually has. An air probe jumps every time the door opens and causes false alarms. | Alarm below 2.5 °C or above 5.5 °C (B501 example) | ✅ `internalTemperature` (probe type not modelled) |
 | Setpoint | Detects a wrong or tampered setting | 4 °C | ✅ `setpointTemperature` |
-| Door open / closed **and how long** | A door left open is the most common cause of warming | Alarm after about 1–3 min open | ✅ state only (`doorStatus`), ❌ duration |
+| Door open / closed **and how long** | A door left open is the most common cause of warming | Alarm after about 1–3 min open | ✅ state (`doorStatus`); the dashboard derives the open time and counts openings from the stored readings |
 | Compressor running / idle | Running non-stop while still warm means a cooling fault or leak | — | ✅ `compressorState` |
 | Mains power / alarm battery | A power cut stops the cooling; the battery keeps the alarm and monitoring alive | Alarm on power loss; battery below 30 % | ✅ `powerSource`, `backupBatteryLevel` |
 | Room temperature | A hot room makes the fridge work harder | 15–32 °C typical | ✅ `ambientTemperature` |
 | Device alarm / fault code, probe fault | The fridge's own alarm should reach the central screen too | — | ❌ |
-| Min/max since last check | Required for documentation of each storage period | — | ❌ (can be derived from stored readings) |
+| Min/max since last check | Required for documentation of each storage period | — | ✅ derived from stored readings, with an audited reset (see [Counters](#counters-and-the-live-door-indicator)) |
 
 ---
 
 ## 2. Ultra-low temperature freezer (`ULT-001`)
 
-*Photos of an example model: Thermo Scientific TSX Core Series ([manufacturer page](https://www.thermofisher.com/us/en/home/life-science/lab-equipment/cold-storage/ult-freezers/models/tsx-core-series.html)). The image could not be embedded because the manufacturer's site blocks direct image links.*
+<a href="https://commons.wikimedia.org/wiki/File:Revco_-80_freezer_pl.jpg"><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Revco_-80_freezer_pl.jpg/500px-Revco_-80_freezer_pl.jpg" alt="Photo: upright Revco −80 °C ultra-low temperature freezer in a laboratory" width="250"></a>
+
+*An upright Revco −80 °C freezer in a laboratory. Revco is Thermo Fisher Scientific's ULT freezer brand. Photo: [Pleple2000](https://commons.wikimedia.org/wiki/File:Revco_-80_freezer_pl.jpg), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), via Wikimedia Commons. Current example model: Thermo Scientific TSX Core Series ([manufacturer page](https://www.thermofisher.com/us/en/home/life-science/lab-equipment/cold-storage/ult-freezers/models/tsx-core-series.html)).*
 
 ### What it is for
 It keeps biological material at about **−80 °C** for months or years. Examples are patient samples, cell and tissue samples, research material, and some medicines and vaccines (some mRNA vaccines needed −90 to −60 °C). DIN 13277 covers ULT freezers for −90 to −20 °C; one example product family (TSX Core) is specified for −50 to −86 °C. A warm excursion can destroy irreplaceable samples, and a single freezer can hold thousands of them.
@@ -75,10 +77,12 @@ Thick insulation and several inner doors keep the cold in. A hot room or a dusty
 | **Chamber temperature** | The samples' storage temperature | Setpoint −80 °C, warm alarm about −70 °C (site-specific) | ✅ `chamberTemperature` |
 | Setpoint | Detects a wrong setting | −80 °C | ✅ `setpointTemperature` |
 | Room temperature | ULT performance drops sharply in hot rooms | Below about 32 °C | ✅ `ambientTemperature` |
-| Door open / closed **and how long** | Each opening lets warm, moist air in, which also forms ice | Alarm after about 1–2 min | ✅ state only (`doorOpen`), ❌ duration |
+| Door open / closed **and how long** | Each opening lets warm, moist air in, which also forms ice | Alarm after about 1–2 min | ✅ `doorOpen` and `doorOpenSeconds` (the freezer's own door timer); demo alarm *Door open too long* after 60 s |
 | Compressor states (stage 1 and 2) | A failing stage shows as constant running or no running | — | ✅ one combined `compressorState` |
 | Condenser temperature / filter warning | An early warning, days before the chamber warms | — | ❌ |
 | Mains power / alarm battery | Power cut means warming starts | Alarm on power loss | ✅ `powerSource`, `backupBatteryLevel` |
+| Alarm battery voltage and replacement date | The display shows e.g. 13.2 VDC and "replace in 12 months"; a worn battery fails exactly when it is needed | Replace every 2–3 years | ✅ `backupBatteryVoltage`, `batteryReplaceDue` |
+| Min/max since reset and over 24 h, door-opening count | The "Excursions" and "Door openings" counters on the freezer's own status screen | — | ✅ derived from stored readings (see [Counters](#counters-and-the-live-door-indicator)) |
 | Backup cooling (CO₂ / LN₂) status and level | Only if fitted; it decides how long samples survive an outage | — | ❌ |
 | Device alarm / fault code, probe fault | The freezer's own alarms | — | ❌ |
 
@@ -86,7 +90,9 @@ Thick insulation and several inner doors keep the cold in. A hot room or a dusty
 
 ## 3. Neonatal incubator (`NICU-001`)
 
-*Photos of an example model: Dräger Isolette C2000 ([manufacturer page](https://www.draeger.com/en_in/Products/Isolette-C2000-with-Cabinet-Stand)). The image could not be embedded because the manufacturer's site blocks direct image links.*
+<a href="https://commons.wikimedia.org/wiki/File:Incubator_04.jpg"><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/Incubator_04.jpg/500px-Incubator_04.jpg" alt="Photo: empty closed neonatal incubator with a clear hood on a wheeled stand" width="360"></a>
+
+*A closed neonatal incubator with a clear hood, on a wheeled stand. Photo: [Amuzujoe](https://commons.wikimedia.org/wiki/File:Incubator_04.jpg), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), via Wikimedia Commons. Example model with the same design: Dräger Isolette C2000 ([manufacturer page](https://www.draeger.com/en_in/Products/Isolette-C2000-with-Cabinet-Stand)).*
 
 ### What it is for
 It keeps premature or sick newborns warm. A small baby loses heat very quickly and cannot keep its own temperature stable, and cold stress is dangerous. The incubator holds warm (about **32–37 °C**, depending on the baby) and often humid air around the baby inside a closed hood. Safety requirements are set by **DIN EN IEC 60601-2-19**. This project only looks at the **machine**: no patient data is collected (see below).
@@ -103,8 +109,8 @@ It keeps premature or sick newborns warm. A small baby loses heat very quickly a
 
 | Signal | Why it matters | Example values | Simulated today |
 |---|---|---|---|
-| **Air temperature** | The baby's environment | Alarm when it differs from the setpoint by a few °C; the standard defines the details | ✅ `airTemperature` (fixed 35.5 / 38 °C demo limits) |
-| Set temperature and control mode (air / skin) | Alarm limits should follow the setpoint, not be fixed values | e.g. 36.8 °C | ✅ setpoint, ❌ control mode |
+| **Air temperature** | The baby's environment | Alarm when it differs from the setpoint by a few °C; the standard defines the details | ✅ `airTemperature`; demo alarm at ± 1.0 °C from the setpoint in air mode, plus a fixed 38 °C overtemperature alarm |
+| Set temperature and control mode (air / skin) | Alarm limits should follow the setpoint, not be fixed values | e.g. 36.8 °C | ✅ `setpointTemperature`, `controlMode` (`AIR` / `SKIN`) |
 | Relative humidity and its setpoint | Very premature babies lose water through their skin | 40–80 % RH, as prescribed | ✅ `relativeHumidity`, ❌ setpoint |
 | Heater output % | Constantly at 100 % means the incubator cannot keep up (open port, cold room, fault) | — | ✅ `heaterOutputPercent` |
 | Access ports / front panel open | Explains temperature drops and avoids false alarms | — | ✅ `accessDoorOpen` |
@@ -113,7 +119,10 @@ It keeps premature or sick newborns warm. A small baby loses heat very quickly a
 | Mains power / power-failure alarm battery | The battery powers the alarm, not the heater | Alarm on power loss | ✅ `powerSource`, `backupBatteryLevel` |
 | Room temperature | Affects how hard the heater must work | — | ✅ `ambientTemperature` |
 | Water reservoir level | An empty reservoir means humidity drops | — | ❌ |
-| *Skin temperature, weight* | *Patient measurements* | — | ⛔ deliberately **not** collected (patient data) |
+| Skin temperature (skin-probe) | In skin mode the incubator controls on this value, so it decides the alarm | Alarm when it differs from the skin setpoint; the standard and the manufacturer define how far | ✅ `skinTemperature`, **synthetic only** (see the note below) |
+| *Weight and other patient data* | *Patient measurements* | — | ⛔ deliberately **not** collected (patient data) |
+
+> **Note on skin temperature.** It is measured on the baby, so in a real hospital it is patient data, and alarming on it is a clinical function. The demo only simulates it. Before collecting a real skin probe value, the hospital needs a data-protection review (health data under the GDPR) and a check of whether this makes the software a medical device under the EU MDR.
 
 ---
 
@@ -121,13 +130,25 @@ It keeps premature or sick newborns warm. A small baby loses heat very quickly a
 
 **Mostly yes.** For each machine, the simulators send the value that matters most (the storage or air temperature), the setpoint, door and power state, the backup battery, and the room temperature. These are the signals real monitoring systems collect for these machines. What needs improving, most important first:
 
-1. **The incubator's alarm limits should follow its setpoint.** Fixed limits (35.5 / 38 °C) are wrong as soon as staff change the set temperature for a different baby. This needs a new rule type in the backend: "deviation from setpoint".
+1. ~~**The incubator's alarm limits should follow its setpoint.**~~ *Done (migration `V10`):* a new rule type, *deviation from setpoint*, alarms when the air temperature is more than 1.0 °C from the setpoint in air mode, or the skin temperature more than 0.5 °C in skin mode. A rule can be limited to one control mode, so only the right one applies. The fixed low limit (35.5 °C) is retired; the fixed 38 °C overtemperature alarm stays. The dashboard draws the limits as setpoint ± deviation. Real incubator alarm limits are set by IEC 60601-2-19 and the manufacturer; the demo values are tighter so that the simulator's short excursions trigger them.
 2. ~~**Alarm delays.**~~ *Done:* rules now have an alarm delay, a clear delay and a dead band, and alerts must be acknowledged (see [How alerts work](#how-alerts-work)). The demo delays are seconds because the simulators compress time; real ones are minutes.
-3. **Door-open duration** is more useful than the open/closed state alone. The alarm is "door open longer than 2 minutes".
+3. ~~**Door-open duration.**~~ *Done:* the dashboard shows a live "Door open 0:42" timer for every machine, and the freezer has a *Door open too long* alarm (demo limit 60 s; real limits are 1–3 minutes). The fridge and the incubator have no door alarm yet.
 4. **The machines' own alarm and fault codes** are missing. In practice these are often the easiest signals to get (through a dry contact or an interface).
 5. **Freezer:** condenser/filter warning and the two compressor stages.
 6. **Blood fridge:** say that the main value is a *product-simulating probe*.
 7. **Simulation speed.** In the power-failure scenario, temperatures change in seconds, so a demo doesn't take hours. A real ULT freezer warms over hours, and a fridge over tens of minutes.
+
+---
+
+## Counters and the live door indicator
+
+The freezer's own status screen shows door openings, temperature excursions and the alarm battery. The dashboard shows the same, for every machine that reports the values:
+
+- **Live door indicator.** When a door opens, the Overview shows an orange *Open now* strip with a timer that counts up every second, the machine's tile and its entry in the sidebar's machine list get a *Door open* mark, and the machine view shows the timer next to the machine name. The badge turns red (*Door open too long*) once the machine's door rule limit is passed. The freezer reports its own door timer (`doorOpenSeconds`); for the fridge and incubator the start of the opening is taken from the stored readings. A machine that stops sending data shows no door timer, so a stale "open" never keeps counting.
+- **Counters** (machine view, `GET /api/v1/equipment/{id}/statistics?metric=…`): door openings since the reset with the last, average and longest opening; the highest and lowest temperature since the reset and over the last 24 hours, marked when outside the alarm limits; the battery voltage, level and replacement date.
+- **Reset.** *Reset counters* asks for a name and an optional reason. The reset is stored in `statistics_resets`, which cannot be changed or deleted (like the incident audit trail). The readings themselves are kept; only the counting period restarts.
+
+Openings are counted from the stored readings. A gap of more than 60 seconds in the data ends an opening, so a simulator that was stopped overnight does not count as one long opening.
 
 ---
 
@@ -159,8 +180,10 @@ Demo delay settings (migration `V7`). The simulators compress time, so these are
 |---|---|---|---|---|
 | Fridge temperature (2.5 / 5.5 °C) | 10 s | 10 s | 0.2 °C | 10–15 min |
 | Freezer temperature (−90 / −70 °C) | 10 s | 10 s | 1.0 °C | 15 min |
-| Incubator air temperature (35.5 / 38 °C) | 10 s | 10 s | 0.2 °C | a few minutes |
+| Incubator air temperature off setpoint (± 1.0 °C, air mode) and > 38 °C | 10 s | 10 s | 0.2 °C | a few minutes |
+| Incubator skin temperature off setpoint (± 0.5 °C, skin mode) | 10 s | 10 s | 0.1 °C | a few minutes |
 | Backup battery (< 30 %) | 5 s | 10 s | 5 % | immediate to a few minutes |
+| Freezer door open too long (> 60 s, migration `V9`) | 0 s | 0 s | — | 1–3 min open |
 
 Alerts are shown on screen only. Nobody is notified by phone or e-mail yet, and there is no escalation. There is no login yet, so the name entered when acknowledging is self-declared.
 

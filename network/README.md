@@ -52,13 +52,13 @@ For the other two categories, open a third PowerShell window and start the REST 
 .\network\.venv\Scripts\python.exe network\simulator\rest_equipment_simulator.py
 ```
 
-It sends synthetic freezer and incubator readings every two seconds. Both report their main temperature, setpoint, ambient temperature, backup battery level, door state and power source; the freezer adds its compressor state and the incubator adds relative humidity and heater output. To create a repeating demo excursion for both machines, use:
+It sends synthetic freezer and incubator readings every two seconds. Both report their main temperature, setpoint, ambient temperature, backup battery level, door state and power source; the freezer adds its compressor state, its door timer (`doorOpenSeconds`), the alarm battery voltage (`backupBatteryVoltage`) and the battery replacement date (`batteryReplaceDue`), and the incubator adds relative humidity, heater output, its control mode (`controlMode`, `AIR` or `SKIN`) and a synthetic skin-probe temperature (`skinTemperature`). Start it with `--incubator-mode skin` to simulate skin control: the set temperature then means the skin target (36.5 °C), and in the temperature-excursion scenario the skin probe reads low, as if it had come loose. The freezer door opens for 5 seconds once a minute. To create a repeating demo excursion for both machines, use:
 
 ```powershell
 .\network\.venv\Scripts\python.exe network\simulator\rest_equipment_simulator.py --scenario temperature-excursion
 ```
 
-The excursion runs for 45 seconds of each 120-second cycle. `--scenario power-failure` instead cuts mains power for 45 seconds of each 120-second cycle: the units switch to their backup battery, which drains below the 30 % demo limit, and the temperatures drift toward room temperature. The backend evaluates the seeded demo rules and publishes each stored reading over its SSE endpoint, so the dashboard updates without periodic polling.
+The excursion runs for 45 seconds of each 120-second cycle. `--scenario door-left-open` changes only the door: it leaves the freezer door open for 75 seconds of each 120-second cycle; the chamber warms slightly and the demo *Door open too long* rule (more than 60 s, migration V9) opens an alarm. `--scenario power-failure` instead cuts mains power for 45 seconds of each 120-second cycle: the units switch to their backup battery, which drains below the 30 % demo limit, and the temperatures drift toward room temperature. The backend evaluates the seeded demo rules and publishes each stored reading over its SSE endpoint, so the dashboard updates without periodic polling.
 
 The Modbus simulator and gateway bind/use loopback for local development. The two REST simulators send over local HTTP. A real deployment needs device-specific register maps or protocol adapters, authenticated HTTPS to the backend, and an offline queue before it is used beyond this demo.
 

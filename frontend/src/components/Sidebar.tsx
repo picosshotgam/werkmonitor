@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import type { EquipmentOverview, StreamState } from '../types/monitoring'
 import { connectionStatus, machineCondition } from '../utils/metrics'
-import { BellIcon, ChevronDownIcon, MachineIcon, OverviewIcon } from './Icons'
+import { BellIcon, ChevronDownIcon, DoorOpenIcon, MachineIcon, OverviewIcon } from './Icons'
 
 export type View = 'overview' | 'machine' | 'alerts'
 
@@ -17,6 +17,8 @@ type SidebarProps = {
   machinesOpen: boolean
   onToggleMachines: () => void
   streamState: StreamState
+  /** Machines whose door is open right now. */
+  openDoorMachineIds: Set<string>
   now: number
 }
 
@@ -37,6 +39,7 @@ export default function Sidebar({
   machinesOpen,
   onToggleMachines,
   streamState,
+  openDoorMachineIds,
   now,
 }: SidebarProps) {
   const machineListId = useId()
@@ -90,6 +93,11 @@ export default function Sidebar({
                       <span className="status-dot" aria-hidden="true" />
                       {item.machineId} · {condition.label}
                     </span>
+                    {openDoorMachineIds.has(item.machineId) && (
+                      <span className="nav-subitem-door">
+                        <DoorOpenIcon className="icon icon-inline" /> Door open
+                      </span>
+                    )}
                   </button>
                 </li>
               )

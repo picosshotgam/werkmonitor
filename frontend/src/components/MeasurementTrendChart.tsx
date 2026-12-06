@@ -5,7 +5,7 @@ import { GridComponent, MarkLineComponent, TooltipComponent } from 'echarts/comp
 import { SVGRenderer } from 'echarts/renderers'
 import type { IncidentRule, MeasurementBatch } from '../types/monitoring'
 import { formatClockTime, formatLabel, formatMetricValue, formatValueWithUnit } from '../utils/formatters'
-import { numericValue, rulesForMetric } from '../utils/metrics'
+import { alarmBounds, numericValue } from '../utils/metrics'
 import './MeasurementTrendChart.css'
 
 echarts.use([LineChart, GridComponent, TooltipComponent, MarkLineComponent, SVGRenderer])
@@ -36,7 +36,12 @@ export default function MeasurementTrendChart({
   const chartRef = useRef<echarts.EChartsType | null>(null)
   const unit = readings.find((reading) => reading.measurements[selectedMetricKey]?.unit)
     ?.measurements[selectedMetricKey]?.unit ?? null
-  const limits = useMemo(() => rulesForMetric(rules, selectedMetricKey), [rules, selectedMetricKey])
+  // Limit lines for the current reading; a deviation alarm draws setpoint ± the allowed deviation.
+  const latestMeasurements = readings[0]?.measurements
+  const limits = useMemo(() => {
+    const { low, high } = alarmBounds(rules, selectedMetricKey, latestMeasurements)
+    return [low, high].filter((value): value is number => value !== undefined)
+  }, [rules, selectedMetricKey, latestMeasurements])
   const points = useMemo(() => [...readings]
     .reverse()
     .map((reading) => [new Date(reading.measuredAt).getTime(), numericValue(reading.measurements[selectedMetricKey])] as const)
@@ -69,7 +74,7 @@ export default function MeasurementTrendChart({
     }
 
     // Keep the alarm limits inside the visible range so the reader can see the margin.
-    const values = [...points.map(([, value]) => value), ...limits.map((rule) => rule.thresholdValue)]
+    const values = [...points.map(([, value]) => value), ...limits]
     const min = Math.min(...values)
     const max = Math.max(...values)
     const padding = Math.max((max - min) * 0.12, 0.5)
@@ -121,7 +126,7 @@ export default function MeasurementTrendChart({
                 fontSize: 11,
                 formatter: (param: { value: number }) => formatValueWithUnit(param.value, unit),
               },
-              data: limits.map((rule) => ({ yAxis: rule.thresholdValue })),
+              data: limits.map((value) => ({ yAxis: value })),
             },
           },
         ],

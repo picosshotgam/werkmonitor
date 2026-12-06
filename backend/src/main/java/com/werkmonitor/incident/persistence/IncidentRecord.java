@@ -8,6 +8,7 @@ public record IncidentRecord(
         String ruleName,
         String metricKey,
         String operator,
+        String referenceMetricKey,
         double thresholdValue,
         String unit,
         String severity,

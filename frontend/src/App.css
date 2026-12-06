@@ -1080,6 +1080,140 @@
 
 .breadcrumb-link:hover { color: #fff; }
 
+/* ---------- Live door state ---------- */
+
+.door-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--warning-line);
+  border-radius: 999px;
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  animation: door-pulse 1.6s ease-in-out infinite;
+}
+
+.door-badge-too-long {
+  border-color: var(--critical);
+  background: var(--critical-bg);
+  color: var(--critical);
+}
+
+.door-badge-icon { width: 15px; height: 15px; }
+.door-badge-timer { font-variant-numeric: tabular-nums; }
+
+@keyframes door-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(154, 83, 0, 0.35); }
+  50% { box-shadow: 0 0 0 4px rgba(154, 83, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .door-badge { animation: none; }
+}
+
+.door-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--warning-line);
+  border-left: 4px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+}
+
+.door-strip-title {
+  color: var(--warning);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.door-strip-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--warning-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.door-strip-item:hover { border-color: var(--warning); }
+.door-strip-name { display: flex; flex-direction: column; }
+.door-strip-name strong { font-size: 13px; }
+.door-strip-name span { color: var(--ink-muted); font-size: 11px; }
+
+.tile-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nav-subitem-door {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--warning);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ---------- Counters ---------- */
+
+.statistics-panel { margin-top: 16px; }
+.statistics-panel .panel-header-note { margin-left: auto; }
+
+.statistics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  padding: 14px;
+}
+
+.statistics-card {
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: #f6f8fa;
+}
+
+.statistics-card h3 {
+  margin: 0 0 8px;
+  color: var(--navy-700);
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.statistics-card dl { display: grid; gap: 4px; margin: 0; }
+
+.statistics-card dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  border-bottom: 1px dotted var(--line-soft);
+  font-size: 13px;
+}
+
+.statistics-card dt { color: var(--ink-soft); }
+.statistics-card dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.statistics-card .stat-warning dd { color: var(--warning); }
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 1180px) {

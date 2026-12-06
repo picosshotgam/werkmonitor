@@ -27,13 +27,13 @@ public class IncidentRepository {
     }
 
     private static final String RULE_COLUMNS = """
-            id, machine_id, name, metric_key, comparison_operator, threshold_value, unit, severity,
-            last_evaluated_at, alarm_delay_seconds, clear_delay_seconds, deadband,
-            pending_breach_since, pending_breach_value, pending_clear_since
+            id, machine_id, name, metric_key, comparison_operator, reference_metric_key, threshold_value, unit,
+            severity, last_evaluated_at, alarm_delay_seconds, clear_delay_seconds, deadband,
+            pending_breach_since, pending_breach_value, pending_clear_since, condition_metric_key, condition_value
             """;
 
     private static final String INCIDENT_COLUMNS = """
-            i.id, r.name AS rule_name, r.metric_key, r.comparison_operator, r.threshold_value,
+            i.id, r.name AS rule_name, r.metric_key, r.comparison_operator, r.reference_metric_key, r.threshold_value,
             r.unit, r.severity, i.status, i.trigger_value, i.latest_value, i.peak_value,
             i.condition_started_at, i.opened_at, i.updated_at, i.resolved_at,
             i.acknowledged_at, i.acknowledged_by, i.acknowledgement_comment
@@ -114,15 +114,19 @@ public class IncidentRepository {
      *
      * @param higherIsWorse true for "greater than" rules, false for "less than" rules
      */
-    public void updateActiveIncident(UUID incidentId, double value, Instant measuredAt, boolean higherIsWorse) {
+    public void updateActiveIncident(UUID incidentId, double value, Instant measuredAt, IncidentRule.Worse worse) {
+        String peak = switch (worse) {
+            case HIGHER -> "GREATEST(peak_value, ?)";
+            case LOWER -> "LEAST(peak_value, ?)";
+            case FURTHER_FROM_ZERO -> "CASE WHEN ABS(?) > ABS(peak_value) THEN ? ELSE peak_value END";
+        };
+        Object[] parameters = worse == IncidentRule.Worse.FURTHER_FROM_ZERO
+                ? new Object[] {value, toUtc(measuredAt), value, value, incidentId}
+                : new Object[] {value, toUtc(measuredAt), value, incidentId};
         jdbcTemplate.update(
-                "UPDATE incidents SET latest_value = ?, updated_at = ?, peak_value = "
-                        + (higherIsWorse ? "GREATEST" : "LEAST")
-                        + "(peak_value, ?) WHERE id = ? AND status = 'ACTIVE'",
-                value,
-                toUtc(measuredAt),
-                value,
-                incidentId
+                "UPDATE incidents SET latest_value = ?, updated_at = ?, peak_value = " + peak
+                        + " WHERE id = ? AND status = 'ACTIVE'",
+                parameters
         );
     }
 
@@ -303,6 +307,7 @@ public class IncidentRepository {
                 resultSet.getString("name"),
                 resultSet.getString("metric_key"),
                 resultSet.getString("comparison_operator"),
+                resultSet.getString("reference_metric_key"),
                 resultSet.getDouble("threshold_value"),
                 resultSet.getString("unit"),
                 resultSet.getString("severity"),
@@ -312,7 +317,9 @@ public class IncidentRepository {
                 resultSet.getDouble("deadband"),
                 toInstant(resultSet, "pending_breach_since"),
                 resultSet.getObject("pending_breach_value", Double.class),
-                toInstant(resultSet, "pending_clear_since")
+                toInstant(resultSet, "pending_clear_since"),
+                resultSet.getString("condition_metric_key"),
+                resultSet.getString("condition_value")
         );
     }
 
@@ -330,6 +337,7 @@ public class IncidentRepository {
                 resultSet.getString("rule_name"),
                 resultSet.getString("metric_key"),
                 resultSet.getString("comparison_operator"),
+                resultSet.getString("reference_metric_key"),
                 resultSet.getDouble("threshold_value"),
                 resultSet.getString("unit"),
                 resultSet.getString("severity"),

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import type { Alert, IncidentRule, MeasurementBatch } from './types/monitoring'
 import { ALERT_LIMIT, useMonitoring } from './hooks/useMonitoring'
 import { needsAcknowledgement } from './utils/alerts'
+import { machineDoorState } from './utils/door'
 import { downloadReadingsCsv } from './utils/csvExport'
 import { numericMetricKeys, primaryTemperatureKey } from './utils/metrics'
 import AcknowledgeDialog from './components/AcknowledgeDialog'
@@ -12,6 +13,7 @@ import MachineStatusPanel from './components/MachineStatusPanel'
 import MetricCards from './components/MetricCards'
 import OverviewPage from './components/OverviewPage'
 import Sidebar from './components/Sidebar'
+import StatisticsPanel from './components/StatisticsPanel'
 import type { View } from './components/Sidebar'
 import TopBar from './components/TopBar'
 import './App.css'
@@ -68,6 +70,10 @@ function App() {
   const defaultChartKey = primaryTemperatureKey(latestReading?.measurements) ?? chartMetricKeys[0] ?? ''
   const selectedChartKey = chartMetricKeys.includes(chartMetricKey) ? chartMetricKey : defaultChartKey
   const heading = HEADINGS[view]
+  const selectedDoor = selectedMachine ? machineDoorState(selectedMachine, selectedDetail, now) : null
+  const openDoorMachineIds = new Set(
+    equipment.filter((item) => machineDoorState(item, details[item.machineId], now)?.open).map((item) => item.machineId),
+  )
 
   function openMachine(machineId: string) {
     if (machineId !== selectedMachineId) setChartMetricKey('')
@@ -89,6 +95,7 @@ function App() {
         machinesOpen={machinesOpen}
         onToggleMachines={() => setMachinesOpen((open) => !open)}
         streamState={streamState}
+        openDoorMachineIds={openDoorMachineIds}
         now={now}
       />
 
@@ -149,7 +156,7 @@ function App() {
 
           {view === 'machine' && selectedMachine && (
             <>
-              <MachineBar machine={selectedMachine} now={now} />
+              <MachineBar machine={selectedMachine} door={selectedDoor} now={now} />
               <MetricCards readings={readings} latestReading={latestReading} rules={rules} />
               <div className="dashboard-row">
                 <Suspense fallback={<div className="panel trend-loading">Loading chart…</div>}>
@@ -170,6 +177,14 @@ function App() {
                   now={now}
                 />
               </div>
+              <StatisticsPanel
+                key={selectedMachine.machineId}
+                machine={selectedMachine}
+                latestReading={latestReading}
+                rules={rules}
+                door={selectedDoor}
+                now={now}
+              />
             </>
           )}
 

@@ -1,12 +1,16 @@
-import type { IncidentRule, MeasurementBatch } from '../types/monitoring'
+import type { IncidentRule, MeasurementBatch, Metric } from '../types/monitoring'
 import { formatLabel, formatMetricValue, formatValueWithUnit } from '../utils/formatters'
 import {
   BATTERY_KEY,
+  DEVIATES_FROM,
   SETPOINT_KEY,
   breachesRule,
   numericMetricKeys,
   numericValue,
   primaryTemperatureKey,
+  referenceLabel,
+  ruleApplies,
+  ruleConditionText,
   rulesForMetric,
 } from '../utils/metrics'
 import { WarningIcon } from './Icons'
@@ -41,7 +45,7 @@ export default function MetricCards({ readings, latestReading, rules }: MetricCa
         const value = numericValue(metric)
         const unit = metric?.unit ?? source.find((reading) => reading.measurements[key]?.unit)?.measurements[key]?.unit
         const metricRules = rulesForMetric(rules, key)
-        const breachedRule = value === null ? undefined : metricRules.find((rule) => breachesRule(rule, value))
+        const breachedRule = metricRules.find((rule) => breachesRule(rule, latest.measurements))
         const Icon = metricIcon(key, unit)
         const history = source
           .slice(0, SPARKLINE_POINTS)
@@ -73,7 +77,7 @@ export default function MetricCards({ readings, latestReading, rules }: MetricCa
               ) : (
                 <>
                   <span className="status-dot" aria-hidden="true" />
-                  {describeLimits(metricRules)}
+                  {describeLimits(metricRules, latest.measurements)}
                   {key === primaryKey && typeof setpoint?.value === 'number' && (
                     <> · setpoint {formatValueWithUnit(setpoint.value, setpoint.unit)}</>
                   )}
@@ -88,13 +92,21 @@ export default function MetricCards({ readings, latestReading, rules }: MetricCa
 }
 
 function describeRule(rule: IncidentRule) {
+  if (rule.operator === DEVIATES_FROM) {
+    return `more than ${formatValueWithUnit(rule.thresholdValue, rule.unit)} from ${referenceLabel(rule.referenceMetricKey)}`
+  }
   return `${rule.operator === 'GREATER_THAN' ? 'above' : 'below'} ${formatValueWithUnit(rule.thresholdValue, rule.unit)}`
 }
 
-function describeLimits(rules: IncidentRule[]) {
-  if (rules.length === 0) return 'No alarm limit configured'
-  const low = rules.find((rule) => rule.operator === 'LESS_THAN')
-  const high = rules.find((rule) => rule.operator === 'GREATER_THAN')
+function describeLimits(rules: IncidentRule[], measurements: Record<string, Metric>) {
+  const active = rules.filter((rule) => ruleApplies(rule, measurements))
+  if (active.length === 0) {
+    return rules.length ? `Alarm in ${rules.map(ruleConditionText).filter(Boolean).join(', ')}` : 'No alarm limit configured'
+  }
+  const deviation = active.find((rule) => rule.operator === DEVIATES_FROM)
+  const low = active.find((rule) => rule.operator === 'LESS_THAN')
+  const high = active.find((rule) => rule.operator === 'GREATER_THAN')
+  if (deviation) return `Alarm ${describeRule(deviation)}${high ? ` or ${describeRule(high)}` : ''}`
   if (low && high) {
     return `Alarm range ${formatMetricValue(low.thresholdValue)}–${formatValueWithUnit(high.thresholdValue, high.unit)}`
   }
