@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Alert } from '../types/monitoring'
-import { ALERT_STATE_LABELS, alertState, alertValueText, limitLabel } from '../utils/alerts'
-import { formatTimestamp, formatValueWithUnit } from '../utils/formatters'
+import { ALERT_STATE_LABELS, alertLimitText, alertState, alertValueText, isStateAlert } from '../utils/alerts'
+import { formatTimestamp } from '../utils/formatters'
 import { rememberOperatorName, storedOperatorName } from '../utils/operatorName'
 
 const COMMENT_MAX_LENGTH = 500
@@ -82,10 +82,10 @@ export default function AcknowledgeDialog({ alert, onAcknowledge, onClose }: Ack
               <div><dt>Rule</dt><dd>{alert.ruleName}</dd></div>
               <div><dt>State</dt><dd>{ALERT_STATE_LABELS[alertState(alert)]}</dd></div>
               <div>
-                <dt>Worst value</dt>
+                <dt>{isStateAlert(alert) ? 'Alarm state' : 'Worst value'}</dt>
                 <dd>
-                  {alertValueText(alert, alert.peakValue)} ({limitLabel(alert)}{' '}
-                  {formatValueWithUnit(alert.thresholdValue, alert.unit)})
+                  {alertValueText(alert, alert.peakValue)}
+                  {alertLimitText(alert) && ` (${alertLimitText(alert)})`}
                 </dd>
               </div>
               <div><dt>Outside limit since</dt><dd>{formatTimestamp(alert.conditionStartedAt)}</dd></div>

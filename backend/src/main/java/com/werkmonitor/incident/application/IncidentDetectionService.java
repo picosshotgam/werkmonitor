@@ -25,6 +25,8 @@ import java.util.UUID;
 public class IncidentDetectionService {
 
     static final String SYSTEM_ACTOR = "system";
+    /** Readings further apart than this are a gap: a pending alarm or clear delay starts again. */
+    static final Duration DATA_GAP = Duration.ofSeconds(60);
 
     private final IncidentRepository incidentRepository;
 
@@ -54,20 +56,33 @@ public class IncidentDetectionService {
                 continue;
             }
 
+            // After a gap in the data the delay starts again: a door that read OPEN before an hour
+            // without data and OPEN again now has not been open for an hour.
+            boolean afterGap = rule.lastEvaluatedAt() != null
+                    && Duration.between(rule.lastEvaluatedAt(), measuredAt).compareTo(DATA_GAP) > 0;
+
             Optional<UUID> activeIncidentId = incidentRepository.findActiveIncidentId(rule.id());
             if (activeIncidentId.isPresent()) {
-                evaluateActive(rule, activeIncidentId.orElseThrow(), value, applies, measuredAt);
+                evaluateActive(rule, activeIncidentId.orElseThrow(), value, applies, afterGap, measuredAt);
             } else {
-                evaluateNormal(rule, value, applies, measuredAt);
+                evaluateNormal(rule, value, applies, afterGap, measuredAt, stateText(rule, measurements));
             }
         }
     }
 
     /**
-     * The value the rule checks: the metric itself, or for DEVIATES_FROM the metric minus its
-     * reference (e.g. air temperature minus setpoint). Null when a value is missing or not a number.
+     * The value the rule checks: the metric itself, for DEVIATES_FROM the metric minus its reference
+     * (e.g. air temperature minus setpoint), and for EQUALS / NOT_EQUALS 1 when the metric is in the
+     * alarm state (e.g. powerSource BATTERY, deviceFault not NONE) and 0 otherwise. Null when a value is missing or of the wrong kind.
      */
     private static Double ruleValue(IncidentRule rule, Map<String, MetricValue> measurements) {
+        if (rule.worse() == IncidentRule.Worse.MATCH) {
+            MetricValue metric = measurements.get(rule.metricKey());
+            if (metric == null || metric.value() == null) {
+                return null;
+            }
+            return rule.isAlarmState(String.valueOf(metric.value())) ? 1.0 : 0.0;
+        }
         Double value = number(measurements.get(rule.metricKey()), rule.unit());
         if (value == null || rule.referenceMetricKey() == null) {
             return value;
@@ -100,14 +115,17 @@ public class IncidentDetectionService {
     }
 
     /** No incident is open: start, continue or cancel the alarm delay. */
-    private void evaluateNormal(IncidentRule rule, double value, boolean applies, Instant measuredAt) {
+    private void evaluateNormal(
+            IncidentRule rule, double value, boolean applies, boolean afterGap, Instant measuredAt, String stateText
+    ) {
         if (!applies || !isBreached(rule, value)) {
             incidentRepository.updateRuleState(rule.id(), measuredAt, null, null, null);
             return;
         }
 
-        Instant breachSince = rule.pendingBreachSince() != null ? rule.pendingBreachSince() : measuredAt;
-        double breachValue = rule.pendingBreachValue() != null ? rule.pendingBreachValue() : value;
+        boolean pending = rule.pendingBreachSince() != null && !afterGap;
+        Instant breachSince = pending ? rule.pendingBreachSince() : measuredAt;
+        double breachValue = pending && rule.pendingBreachValue() != null ? rule.pendingBreachValue() : value;
 
         if (!hasLasted(breachSince, measuredAt, rule.alarmDelaySeconds())) {
             incidentRepository.updateRuleState(rule.id(), measuredAt, breachSince, breachValue, null);
@@ -117,19 +135,21 @@ public class IncidentDetectionService {
         UUID incidentId = UUID.randomUUID();
         double peakValue = worst(rule, breachValue, value);
         incidentRepository.openIncident(incidentId, rule.id(), breachValue, peakValue, value, breachSince, measuredAt);
-        incidentRepository.insertEvent(incidentId, "OPENED", measuredAt, SYSTEM_ACTOR, value, openedComment(rule, breachSince, measuredAt));
+        incidentRepository.insertEvent(incidentId, "OPENED", measuredAt, SYSTEM_ACTOR, value, openedComment(rule, breachSince, measuredAt, stateText));
         incidentRepository.updateRuleState(rule.id(), measuredAt, null, null, null);
     }
 
     /** An incident is open: keep it open, or start, continue or cancel the clear delay. */
-    private void evaluateActive(IncidentRule rule, UUID incidentId, double value, boolean applies, Instant measuredAt) {
+    private void evaluateActive(
+            IncidentRule rule, UUID incidentId, double value, boolean applies, boolean afterGap, Instant measuredAt
+    ) {
         if (applies && !isClear(rule, value)) {
             incidentRepository.updateActiveIncident(incidentId, value, measuredAt, rule.worse());
             incidentRepository.updateRuleState(rule.id(), measuredAt, null, null, null);
             return;
         }
 
-        Instant clearSince = rule.pendingClearSince() != null ? rule.pendingClearSince() : measuredAt;
+        Instant clearSince = rule.pendingClearSince() != null && !afterGap ? rule.pendingClearSince() : measuredAt;
         if (!hasLasted(clearSince, measuredAt, rule.clearDelaySeconds())) {
             incidentRepository.updateActiveIncident(incidentId, value, measuredAt, rule.worse());
             incidentRepository.updateRuleState(rule.id(), measuredAt, null, null, clearSince);
@@ -145,17 +165,30 @@ public class IncidentDetectionService {
         return !Duration.between(since, now).minusSeconds(seconds).isNegative();
     }
 
-    private static String openedComment(IncidentRule rule, Instant breachSince, Instant openedAt) {
+    /** For a state rule, the reported text (e.g. the fault code), so the audit trail names it. */
+    private static String stateText(IncidentRule rule, Map<String, MetricValue> measurements) {
+        if (rule.worse() != IncidentRule.Worse.MATCH) {
+            return null;
+        }
+        MetricValue metric = measurements.get(rule.metricKey());
+        return metric == null || metric.value() == null ? null : String.valueOf(metric.value());
+    }
+
+    private static String openedComment(IncidentRule rule, Instant breachSince, Instant openedAt, String stateText) {
+        long seconds = Duration.between(breachSince, openedAt).toSeconds();
+        if (rule.worse() == IncidentRule.Worse.MATCH && stateText != null) {
+            return rule.metricKey() + " reported " + stateText
+                    + (rule.alarmDelaySeconds() == 0 ? "." : " for " + seconds + " s (alarm delay " + rule.alarmDelaySeconds() + " s).");
+        }
         if (rule.alarmDelaySeconds() == 0) {
             return null;
         }
-        long seconds = Duration.between(breachSince, openedAt).toSeconds();
         return "Outside the limit for " + seconds + " s (alarm delay " + rule.alarmDelaySeconds() + " s).";
     }
 
     private static double worst(IncidentRule rule, double first, double second) {
         return switch (rule.worse()) {
-            case HIGHER -> Math.max(first, second);
+            case HIGHER, MATCH -> Math.max(first, second);
             case LOWER -> Math.min(first, second);
             case FURTHER_FROM_ZERO -> Math.abs(second) > Math.abs(first) ? second : first;
         };
@@ -166,6 +199,7 @@ public class IncidentDetectionService {
             case HIGHER -> value > rule.thresholdValue();
             case LOWER -> value < rule.thresholdValue();
             case FURTHER_FROM_ZERO -> Math.abs(value) > rule.thresholdValue();
+            case MATCH -> value >= 1.0;
         };
     }
 
@@ -178,6 +212,7 @@ public class IncidentDetectionService {
             case HIGHER -> value <= rule.thresholdValue() - rule.deadband();
             case LOWER -> value >= rule.thresholdValue() + rule.deadband();
             case FURTHER_FROM_ZERO -> Math.abs(value) <= rule.thresholdValue() - rule.deadband();
+            case MATCH -> value < 1.0;
         };
     }
 }

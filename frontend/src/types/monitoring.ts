@@ -34,9 +34,13 @@ export type IncidentRule = {
   id: string
   name: string
   metricKey: string
-  /** GREATER_THAN, LESS_THAN, or DEVIATES_FROM (value minus `referenceMetricKey`, outside ± threshold). */
+  /**
+   * GREATER_THAN, LESS_THAN, DEVIATES_FROM (value minus `referenceMetricKey`, outside ± threshold)
+   * or EQUALS (the metric has `matchValue`, e.g. powerSource BATTERY, for longer than the alarm delay).
+   */
   operator: string
   referenceMetricKey?: string | null
+  matchValue?: string | null
   thresholdValue: number
   unit?: string | null
   severity: string
@@ -65,6 +69,8 @@ export type Incident = {
   operator: string
   /** For DEVIATES_FROM: the values are differences from this metric (e.g. −0.8 °C from the setpoint). */
   referenceMetricKey?: string | null
+  /** For EQUALS: the alarm state; the values are then 1 (in that state) or 0. */
+  matchValue?: string | null
   thresholdValue: number
   unit?: string | null
   severity: string
@@ -81,12 +87,14 @@ export type Incident = {
   acknowledgedAt?: string | null
   acknowledgedBy?: string | null
   acknowledgementComment?: string | null
+  /** 0 not notified yet, 1 first contacts notified, 2 escalated (not acknowledged in time). */
+  notificationLevel: number
 }
 
 /** One entry of an incident's append-only audit trail. */
 export type IncidentEvent = {
   id: string
-  eventType: 'OPENED' | 'ACKNOWLEDGED' | 'RESOLVED'
+  eventType: 'OPENED' | 'ACKNOWLEDGED' | 'RESOLVED' | 'NOTIFIED' | 'ESCALATED'
   occurredAt: string
   recordedAt: string
   actor: string

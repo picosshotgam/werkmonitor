@@ -41,11 +41,11 @@ The controller switches the compressor on and off to hold the setpoint. Opening 
 |---|---|---|---|
 | **Product temperature** (probe in a bottle of fluid that behaves like a blood bag) | This is the temperature the blood actually has. An air probe jumps every time the door opens and causes false alarms. | Alarm below 2.5 °C or above 5.5 °C (B501 example) | ✅ `internalTemperature` (probe type not modelled) |
 | Setpoint | Detects a wrong or tampered setting | 4 °C | ✅ `setpointTemperature` |
-| Door open / closed **and how long** | A door left open is the most common cause of warming | Alarm after about 1–3 min open | ✅ state (`doorStatus`); the dashboard derives the open time and counts openings from the stored readings |
+| Door open / closed **and how long** | A door left open is the most common cause of warming | Alarm after about 1–3 min open | ✅ state (`doorStatus`); the dashboard derives the open time and counts openings from the stored readings; demo alarm *Door open too long* after 60 s (migration `V11`) |
 | Compressor running / idle | Running non-stop while still warm means a cooling fault or leak | — | ✅ `compressorState` |
-| Mains power / alarm battery | A power cut stops the cooling; the battery keeps the alarm and monitoring alive | Alarm on power loss; battery below 30 % | ✅ `powerSource`, `backupBatteryLevel` |
+| Mains power / alarm battery | A power cut stops the cooling; the battery keeps the alarm and monitoring alive | Alarm on power loss; battery below 30 % | ✅ `powerSource`, `backupBatteryLevel`; critical alarm *Mains power lost* after 5 s on battery (migration `V11`) |
 | Room temperature | A hot room makes the fridge work harder | 15–32 °C typical | ✅ `ambientTemperature` |
-| Device alarm / fault code, probe fault | The fridge's own alarm should reach the central screen too | — | ❌ |
+| Device alarm / fault code, probe fault | The fridge's own alarm should reach the central screen too | — | ✅ `deviceFault` (demo codes); critical alarm *Device fault* (migration `V13`); `PROBE_FAULT` in the simulator |
 | Min/max since last check | Required for documentation of each storage period | — | ✅ derived from stored readings, with an audited reset (see [Counters](#counters-and-the-live-door-indicator)) |
 
 ---
@@ -84,7 +84,7 @@ Thick insulation and several inner doors keep the cold in. A hot room or a dusty
 | Alarm battery voltage and replacement date | The display shows e.g. 13.2 VDC and "replace in 12 months"; a worn battery fails exactly when it is needed | Replace every 2–3 years | ✅ `backupBatteryVoltage`, `batteryReplaceDue` |
 | Min/max since reset and over 24 h, door-opening count | The "Excursions" and "Door openings" counters on the freezer's own status screen | — | ✅ derived from stored readings (see [Counters](#counters-and-the-live-door-indicator)) |
 | Backup cooling (CO₂ / LN₂) status and level | Only if fitted; it decides how long samples survive an outage | — | ❌ |
-| Device alarm / fault code, probe fault | The freezer's own alarms | — | ❌ |
+| Device alarm / fault code, probe fault | The freezer's own alarms | — | ✅ `deviceFault` (demo codes); critical alarm *Device fault* (migration `V13`); `COMPRESSOR_FAULT` in the simulator |
 
 ---
 
@@ -113,10 +113,10 @@ It keeps premature or sick newborns warm. A small baby loses heat very quickly a
 | Set temperature and control mode (air / skin) | Alarm limits should follow the setpoint, not be fixed values | e.g. 36.8 °C | ✅ `setpointTemperature`, `controlMode` (`AIR` / `SKIN`) |
 | Relative humidity and its setpoint | Very premature babies lose water through their skin | 40–80 % RH, as prescribed | ✅ `relativeHumidity`, ❌ setpoint |
 | Heater output % | Constantly at 100 % means the incubator cannot keep up (open port, cold room, fault) | — | ✅ `heaterOutputPercent` |
-| Access ports / front panel open | Explains temperature drops and avoids false alarms | — | ✅ `accessDoorOpen` |
-| Fan / airflow fault | Without airflow, heat spreads unevenly; this is a serious device alarm | — | ❌ |
+| Access ports / front panel open | Explains temperature drops and avoids false alarms | — | ✅ `accessDoorOpen`; demo alarm *Access door open too long* after 60 s (migration `V11`) |
+| Fan / airflow fault | Without airflow, heat spreads unevenly; this is a serious device alarm | — | ✅ `deviceFault` (demo codes); critical alarm *Device fault* (migration `V13`); `FAN_FAULT` in the simulator |
 | Oxygen concentration | Only if an O₂ module is fitted | as prescribed | ❌ |
-| Mains power / power-failure alarm battery | The battery powers the alarm, not the heater | Alarm on power loss | ✅ `powerSource`, `backupBatteryLevel` |
+| Mains power / power-failure alarm battery | The battery powers the alarm, not the heater | Alarm on power loss | ✅ `powerSource`, `backupBatteryLevel`; critical alarm *Mains power lost* after 5 s on battery |
 | Room temperature | Affects how hard the heater must work | — | ✅ `ambientTemperature` |
 | Water reservoir level | An empty reservoir means humidity drops | — | ❌ |
 | Skin temperature (skin-probe) | In skin mode the incubator controls on this value, so it decides the alarm | Alarm when it differs from the skin setpoint; the standard and the manufacturer define how far | ✅ `skinTemperature`, **synthetic only** (see the note below) |
@@ -132,11 +132,12 @@ It keeps premature or sick newborns warm. A small baby loses heat very quickly a
 
 1. ~~**The incubator's alarm limits should follow its setpoint.**~~ *Done (migration `V10`):* a new rule type, *deviation from setpoint*, alarms when the air temperature is more than 1.0 °C from the setpoint in air mode, or the skin temperature more than 0.5 °C in skin mode. A rule can be limited to one control mode, so only the right one applies. The fixed low limit (35.5 °C) is retired; the fixed 38 °C overtemperature alarm stays. The dashboard draws the limits as setpoint ± deviation. Real incubator alarm limits are set by IEC 60601-2-19 and the manufacturer; the demo values are tighter so that the simulator's short excursions trigger them.
 2. ~~**Alarm delays.**~~ *Done:* rules now have an alarm delay, a clear delay and a dead band, and alerts must be acknowledged (see [How alerts work](#how-alerts-work)). The demo delays are seconds because the simulators compress time; real ones are minutes.
-3. ~~**Door-open duration.**~~ *Done:* the dashboard shows a live "Door open 0:42" timer for every machine, and the freezer has a *Door open too long* alarm (demo limit 60 s; real limits are 1–3 minutes). The fridge and the incubator have no door alarm yet.
-4. **The machines' own alarm and fault codes** are missing. In practice these are often the easiest signals to get (through a dry contact or an interface).
+3. ~~**Door-open duration.**~~ *Done:* the dashboard shows a live "Door open 0:42" timer for every machine, and all three machines have a door alarm (demo limit 60 s; real limits are 1–3 minutes): the freezer on its own door timer (`V9`), the fridge and the incubator on the door staying open longer than the alarm delay (`V11`).
+4. ~~**The machines' own alarm and fault codes.**~~ *Done (migration `V13`):* every machine reports `deviceFault` (`NONE`, or a code such as `PROBE_FAULT`), and any code other than `NONE` opens a critical *Device fault* alarm after 5 s. This matters because a broken probe can still show a normal temperature. The codes are demo codes; a real installation maps each manufacturer's own codes (read through a dry contact or the device interface).
 5. **Freezer:** condenser/filter warning and the two compressor stages.
 6. **Blood fridge:** say that the main value is a *product-simulating probe*.
-7. **Simulation speed.** In the power-failure scenario, temperatures change in seconds, so a demo doesn't take hours. A real ULT freezer warms over hours, and a fridge over tens of minutes.
+7. ~~**Power failure.**~~ *Done (migration `V11`):* a *Mains power lost* alarm (critical) opens 5 s after a machine switches to battery, long before the battery runs low. It uses a new rule type for text values (*equals*, e.g. `powerSource` = `BATTERY`).
+8. **Simulation speed.** In the power-failure scenario, temperatures change in seconds, so a demo doesn't take hours. A real ULT freezer warms over hours, and a fridge over tens of minutes.
 
 ---
 
@@ -162,7 +163,7 @@ Openings are counted from the stored readings. A gap of more than 60 seconds in 
 4. While the incident is open, later readings update its latest and **worst** value. There is only one open incident per rule.
 5. **Dead band and clear delay.** The incident resolves (`RESOLVED`) only when the value is back inside the limit *by the dead band* (e.g. ≤ 5.3 °C for a "> 5.5 °C" rule) and stays there for the clear delay. A value hovering around 5.5 °C therefore keeps one incident open instead of opening and closing many.
 6. **Acknowledgement.** A person acknowledges each alert with their name and what they checked or did. This can happen while the alarm is still active or after it is back to normal. An alert stays in *Open alerts* until it is **both** back to normal **and** acknowledged, so an excursion that recovered on its own (e.g. blood that was warm for 20 minutes) is still reviewed.
-7. **Audit trail.** Opening, acknowledgement and resolution are written to an append-only table (`incident_events`); database triggers reject `UPDATE`, `DELETE` and `TRUNCATE` on it. (A database administrator can still drop the triggers; real systems also restrict database rights.) The *Alerts* page shows each incident's trail.
+7. **Audit trail.** Opening, notification, escalation, acknowledgement and resolution are written to an append-only table (`incident_events`); database triggers reject `UPDATE`, `DELETE` and `TRUNCATE` on it. (A database administrator can still drop the triggers; real systems also restrict database rights.) The *Alerts* page shows each incident's trail.
 8. Every stored reading is pushed to the dashboard live. The sidebar and bell show how many alerts are not acknowledged yet.
 
 The alert states follow ISA-18.2 / IEC 62682:
@@ -184,8 +185,36 @@ Demo delay settings (migration `V7`). The simulators compress time, so these are
 | Incubator skin temperature off setpoint (± 0.5 °C, skin mode) | 10 s | 10 s | 0.1 °C | a few minutes |
 | Backup battery (< 30 %) | 5 s | 10 s | 5 % | immediate to a few minutes |
 | Freezer door open too long (> 60 s, migration `V9`) | 0 s | 0 s | — | 1–3 min open |
+| Fridge and incubator door open too long (open for 60 s, migration `V11`) | 60 s | 0 s | — | 1–3 min open |
+| Mains power lost (on battery, all machines, critical, `V11`) | 5 s | 10 s | — | immediate to 1 min |
+| Device fault (fault code other than `NONE`, all machines, critical, `V13`) | 5 s | 10 s | — | immediate |
 
-Alerts are shown on screen only. Nobody is notified by phone or e-mail yet, and there is no escalation. There is no login yet, so the name entered when acknowledging is self-declared.
+**State rules.** Besides "greater than", "less than" and "deviates from setpoint", a rule can check a text or yes/no value: *equals* (e.g. `powerSource` = `BATTERY`, `doorStatus` = `OPEN`) or *not equals* (e.g. `deviceFault` is not `NONE`). The alarm delay then means "in this state for longer than", so the door rules alarm after the door has been open for 60 s. If no reading arrives for more than 60 s, the pending alarm and clear timers start again, so a gap in the data is never counted as time in the state.
+
+There is no login yet, so the name entered when acknowledging is self-declared.
+
+## Notifications and escalation
+
+An alarm on screen only helps if someone is looking at it. So every new alarm is also sent to the people on duty, and it escalates if nobody acknowledges it (migration `V12`):
+
+1. **Level 1.** Within about 2 seconds of an alarm opening, the backend notifies every enabled level-1 contact (demo: *Ward staff on duty*).
+2. **Level 2.** If the alarm is still active and nobody has acknowledged it after the escalation delay, it is marked *Escalated* and the level-2 contacts are notified (demo: *Technician on call*). Acknowledging in time stops the escalation.
+3. Each message and each escalation is written to the audit trail (*Notified*, *Escalated*), including failed deliveries. The *Alerts* page shows an *Escalated* tag.
+
+Contacts are stored in the table `notification_contacts`, each with a level and a channel:
+
+| Channel | What it does |
+|---|---|
+| `LOG` | Writes a `[NOTIFY ...]` line to the backend log. This stands in for a pager, SMS or phone call in the demo. |
+| `WEBHOOK` | Sends the alarm as JSON (`POST`) to a URL, e.g. a hospital paging or messaging system. The demo contact points to `http://127.0.0.1:9099/` and is disabled by default. |
+
+How it works: the alarm check only marks the incident as "not notified yet". A separate background job (every 2 s, `werkmonitor.notifications.poll-interval`) picks these up and sends the messages. A slow or unreachable receiver therefore never delays storing readings or opening alarms. Failed deliveries are recorded but not retried.
+
+The escalation delay (`werkmonitor.notifications.escalation-delay`) is 20 s in the demo, because the simulated alarms only last about 40 s. Hospitals typically escalate after 5–15 minutes, depending on the alarm.
+
+**Pop-ups in the dashboard.** When a new alarm opens while the dashboard is open, a pop-up appears in the bottom-right corner with the rule, the machine, the value or fault code, and *Acknowledge* and *View machine* buttons. Critical pop-ups stay until someone reacts; warnings close by themselves after 15 s. At most three are shown at once, with a count of the rest. Acknowledging the alarm closes its pop-up. Alarms that were already open when the page loaded get no pop-up.
+
+**Alarm sound in the dashboard.** The *Alarm sound* button in the top bar makes the dashboard beep (three tones for critical alarms) and show a desktop notification when a new alarm opens while the page is open. Browsers only allow sound after a click, so it is off until switched on; after a page reload it asks for one click again. Alarms that were already open when the page loaded stay quiet.
 
 ## Incident test
 

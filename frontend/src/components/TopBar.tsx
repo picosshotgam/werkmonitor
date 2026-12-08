@@ -1,5 +1,5 @@
 import type { EquipmentOverview } from '../types/monitoring'
-import { BellIcon } from './Icons'
+import { BellIcon, SoundOffIcon, SoundOnIcon } from './Icons'
 import type { View } from './Sidebar'
 
 type TopBarProps = {
@@ -10,9 +10,26 @@ type TopBarProps = {
   /** The count as shown, e.g. "50+" when the loaded list is full. */
   activeAlertLabel: string
   onOpenAlerts: () => void
+  soundMode: 'on' | 'waiting' | 'off'
+  onToggleSound: () => void
 }
 
-export default function TopBar({ view, selectedMachine, onOpenOverview, activeAlertCount, activeAlertLabel, onOpenAlerts }: TopBarProps) {
+const SOUND_LABELS = {
+  on: 'Alarm sound on',
+  waiting: 'Click to allow alarm sound',
+  off: 'Alarm sound off',
+}
+
+export default function TopBar({
+  view,
+  selectedMachine,
+  onOpenOverview,
+  activeAlertCount,
+  activeAlertLabel,
+  onOpenAlerts,
+  soundMode,
+  onToggleSound,
+}: TopBarProps) {
   return (
     <header className="top-bar">
       <nav className="top-bar-breadcrumb" aria-label="Breadcrumb">
@@ -36,6 +53,16 @@ export default function TopBar({ view, selectedMachine, onOpenOverview, activeAl
       </nav>
 
       <div className="top-bar-actions">
+        <button
+          type="button"
+          className={`sound-toggle sound-toggle-${soundMode}`}
+          aria-pressed={soundMode === 'on'}
+          onClick={onToggleSound}
+          title="Beep and show a desktop notification when a new alarm opens while this page is open"
+        >
+          {soundMode === 'off' ? <SoundOffIcon /> : <SoundOnIcon />}
+          <span>{SOUND_LABELS[soundMode]}</span>
+        </button>
         <button
           type="button"
           className="top-bar-bell"

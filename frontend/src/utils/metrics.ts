@@ -25,6 +25,7 @@ const METRIC_ORDER = [
   'accessDoorOpen',
   'compressorState',
   'powerSource',
+  'deviceFault',
 ]
 
 export const SETPOINT_KEY = 'setpointTemperature'
@@ -32,6 +33,14 @@ export const SETPOINT_KEY = 'setpointTemperature'
 export const CONTROL_MODE_KEY = 'controlMode'
 const SKIN_TEMPERATURE_KEY = 'skinTemperature'
 export const DEVIATES_FROM = 'DEVIATES_FROM'
+export const EQUALS = 'EQUALS'
+/** The alarm state is any value other than the rule's value, e.g. deviceFault other than NONE. */
+export const NOT_EQUALS = 'NOT_EQUALS'
+
+/** A rule on a text or yes/no state (power source, door, fault code) rather than on a number. */
+export function isStateOperator(operator: string) {
+  return operator === EQUALS || operator === NOT_EQUALS
+}
 export const BATTERY_KEY = 'backupBatteryLevel'
 
 export function compareMetricKeys(first: string, second: string) {
@@ -91,6 +100,11 @@ export function ruleValue(rule: IncidentRule, measurements: Record<string, Metri
 }
 
 export function breachesRule(rule: IncidentRule, measurements: Record<string, Metric> | undefined) {
+  if (isStateOperator(rule.operator)) {
+    const metric = measurements?.[rule.metricKey]
+    if (metric === undefined || !ruleApplies(rule, measurements)) return false
+    return (String(metric.value) === rule.matchValue) === (rule.operator === EQUALS)
+  }
   const value = ruleValue(rule, measurements)
   if (value === null || !ruleApplies(rule, measurements)) return false
   if (rule.operator === DEVIATES_FROM) return Math.abs(value) > rule.thresholdValue
@@ -120,8 +134,19 @@ export function alarmBounds(rules: IncidentRule[], metricKey: string, measuremen
   return { low, high }
 }
 
-/** "> 38 °C", "< 2.5 °C" or "± 1 °C from setpoint". */
-export function ruleLimitText(rule: Pick<IncidentRule, 'operator' | 'thresholdValue' | 'unit' | 'referenceMetricKey'>) {
+/** "Battery", "Open", or "Yes" for true: how a state value reads. */
+export function formatStateValue(value: string | null | undefined) {
+  if (value === 'true') return 'Yes'
+  if (value === 'false') return 'No'
+  return value ? formatLabel(value) : '—'
+}
+
+/** "> 38 °C", "< 2.5 °C", "± 1 °C from setpoint", "is Battery" or "is not None". */
+export function ruleLimitText(
+  rule: Pick<IncidentRule, 'operator' | 'thresholdValue' | 'unit' | 'referenceMetricKey' | 'matchValue'>,
+) {
+  if (rule.operator === EQUALS) return `is ${formatStateValue(rule.matchValue)}`
+  if (rule.operator === NOT_EQUALS) return `is not ${formatStateValue(rule.matchValue)}`
   const limit = formatValueWithUnit(rule.thresholdValue, rule.unit)
   if (rule.operator === DEVIATES_FROM) return `± ${limit} from ${referenceLabel(rule.referenceMetricKey)}`
   return `${rule.operator === 'GREATER_THAN' ? '>' : '<'} ${limit}`

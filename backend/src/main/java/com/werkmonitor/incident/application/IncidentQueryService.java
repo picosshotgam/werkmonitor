@@ -52,7 +52,10 @@ public class IncidentQueryService {
     }
 
     @Transactional(readOnly = true)
-    public List<AlertResponse> listAlerts(String status, int limit) {
+    public AlertPage listAlerts(String status, int limit, int offset) {
+        if (offset < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Offset must not be negative.");
+        }
         if (limit < 1 || limit > MAX_LIMIT) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -67,9 +70,14 @@ public class IncidentQueryService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status must be ACTIVE, OPEN or ALL.");
         }
 
-        return incidentRepository.findRecentAlerts(filter, limit).stream()
+        List<AlertResponse> alerts = incidentRepository.findRecentAlerts(filter, limit, offset).stream()
                 .map(IncidentQueryService::toAlertResponse)
                 .toList();
+        return new AlertPage(alerts, incidentRepository.countAlerts(filter));
+    }
+
+    /** One page of alerts and how many match in total. */
+    public record AlertPage(List<AlertResponse> alerts, long total) {
     }
 
     @Transactional(readOnly = true)
@@ -100,6 +108,7 @@ public class IncidentQueryService {
                 incident.metricKey(),
                 incident.operator(),
                 incident.referenceMetricKey(),
+                incident.matchValue(),
                 incident.thresholdValue(),
                 incident.unit(),
                 incident.severity(),
@@ -113,7 +122,8 @@ public class IncidentQueryService {
                 incident.resolvedAt(),
                 incident.acknowledgedAt(),
                 incident.acknowledgedBy(),
-                incident.acknowledgementComment()
+                incident.acknowledgementComment(),
+                incident.notificationLevel()
         );
     }
 
@@ -130,6 +140,7 @@ public class IncidentQueryService {
                 rule.metricKey(),
                 rule.operator(),
                 rule.referenceMetricKey(),
+                rule.matchValue(),
                 rule.thresholdValue(),
                 rule.unit(),
                 rule.severity(),
@@ -148,6 +159,7 @@ public class IncidentQueryService {
                 incident.metricKey(),
                 incident.operator(),
                 incident.referenceMetricKey(),
+                incident.matchValue(),
                 incident.thresholdValue(),
                 incident.unit(),
                 incident.severity(),
@@ -161,7 +173,8 @@ public class IncidentQueryService {
                 incident.resolvedAt(),
                 incident.acknowledgedAt(),
                 incident.acknowledgedBy(),
-                incident.acknowledgementComment()
+                incident.acknowledgementComment(),
+                incident.notificationLevel()
         );
     }
 }

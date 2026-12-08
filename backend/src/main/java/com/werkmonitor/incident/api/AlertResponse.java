@@ -9,6 +9,7 @@ import java.util.UUID;
  * @param conditionStartedAt first reading outside the limit (before the alarm delay)
  * @param openedAt           when the alarm delay had passed and the incident opened
  * @param peakValue          worst value while the incident was active
+ * @param notificationLevel  0 not yet notified, 1 first contacts notified, 2 escalated
  */
 public record AlertResponse(
         UUID id,
@@ -18,6 +19,7 @@ public record AlertResponse(
         String metricKey,
         String operator,
         String referenceMetricKey,
+        String matchValue,
         double thresholdValue,
         String unit,
         String severity,
@@ -31,6 +33,7 @@ public record AlertResponse(
         Instant resolvedAt,
         Instant acknowledgedAt,
         String acknowledgedBy,
-        String acknowledgementComment
+        String acknowledgementComment,
+        int notificationLevel
 ) {
 }

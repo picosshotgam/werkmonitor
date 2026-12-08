@@ -39,8 +39,13 @@ export function doorState(
   const key = doorKey(latest)
   if (!latest || !key) return null
 
-  const limitRule = rules.find((rule) => rule.metricKey === DOOR_OPEN_SECONDS_KEY && rule.operator === 'GREATER_THAN')
-  const limitSeconds = limitRule ? limitRule.thresholdValue : null
+  // The freezer alarms on its own door timer; the fridge and incubator on "door open" lasting
+  // longer than the rule's alarm delay.
+  const timerRule = rules.find((rule) => rule.metricKey === DOOR_OPEN_SECONDS_KEY && rule.operator === 'GREATER_THAN')
+  const stateRule = rules.find((rule) => rule.metricKey === key && rule.operator === 'EQUALS' && isDoorOpenValue(
+    rule.matchValue === 'true' ? true : rule.matchValue,
+  ))
+  const limitSeconds = timerRule ? timerRule.thresholdValue : stateRule ? stateRule.alarmDelaySeconds : null
   const open = isDoorOpenValue(latest.measurements[key]?.value)
   if (!open) return { key, open, openSince: null, limitSeconds }
 

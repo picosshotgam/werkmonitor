@@ -1,6 +1,6 @@
 import type { Alert } from '../types/monitoring'
-import { formatValueWithUnit } from './formatters'
-import { DEVIATES_FROM, referenceLabel } from './metrics'
+import { formatLabel, formatValueWithUnit } from './formatters'
+import { DEVIATES_FROM, EQUALS, NOT_EQUALS, formatStateValue, isStateOperator, referenceLabel } from './metrics'
 
 /**
  * Alarm states after ISA-18.2: an incident needs attention until it is both back to normal and
@@ -40,7 +40,34 @@ export function limitLabel(alert: Pick<Alert, 'operator'>) {
  * An incident value as text. Deviation alarms store the difference from the reference, so
  * −0.8 reads "−0.8 °C from setpoint".
  */
-export function alertValueText(alert: Pick<Alert, 'operator' | 'unit' | 'referenceMetricKey'>, value: number) {
+export function alertValueText(
+  alert: Pick<Alert, 'operator' | 'unit' | 'referenceMetricKey' | 'metricKey' | 'matchValue'>,
+  value: number,
+) {
+  if (alert.operator === EQUALS) {
+    const state = formatStateValue(alert.matchValue)
+    return value >= 1 ? `${formatLabel(alert.metricKey)}: ${state}` : `${formatLabel(alert.metricKey)} back to normal`
+  }
+  if (alert.operator === NOT_EQUALS) {
+    // The code itself (e.g. PROBE_FAULT) is in the audit trail and the machine status.
+    return value >= 1 ? `${formatLabel(alert.metricKey)} reported` : `${formatLabel(alert.metricKey)} cleared`
+  }
   if (alert.operator !== DEVIATES_FROM) return formatValueWithUnit(value, alert.unit)
   return `${value > 0 ? '+' : ''}${formatValueWithUnit(value, alert.unit)} from ${referenceLabel(alert.referenceMetricKey)}`
+}
+
+/** A state alarm (power on battery, door open, device fault): no numeric limit or worst value to show. */
+export function isStateAlert(alert: Pick<Alert, 'operator'>) {
+  return isStateOperator(alert.operator)
+}
+
+/** "limit 5.5 °C", "minimum 2.5 °C", "limit ± 0.5 °C", or null for a state alarm. */
+export function alertLimitText(alert: Pick<Alert, 'operator' | 'thresholdValue' | 'unit'>) {
+  if (isStateAlert(alert)) return null
+  return `${limitLabel(alert)} ${formatValueWithUnit(alert.thresholdValue, alert.unit)}`
+}
+
+/** Escalated: still active and nobody acknowledged it within the escalation delay. */
+export function isEscalated(alert: Alert) {
+  return alert.notificationLevel >= 2 && !alert.acknowledgedAt
 }

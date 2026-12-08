@@ -21,7 +21,7 @@ CYCLE_SECONDS = 120.0
 EVENT_SECONDS = 45.0
 
 FREEZER_SETPOINT_C = -80.0
-# In the door-left-open scenario the freezer door stays open this long in each cycle.
+# In the door-left-open scenario the freezer door and incubator access door stay open this long per cycle.
 DOOR_LEFT_OPEN_SECONDS = 75.0
 # Backup battery: about 13.2 V fully charged, 11.8 V empty (a 12 V alarm battery).
 BATTERY_FULL_VOLTS = 13.2
@@ -39,11 +39,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--interval-seconds", type=float, default=2.0)
     parser.add_argument(
         "--scenario",
-        choices=("normal", "temperature-excursion", "power-failure", "door-left-open"),
+        choices=("normal", "temperature-excursion", "power-failure", "door-left-open", "device-fault"),
         default="normal",
         help=(
             "Normal operation, a repeating demo temperature excursion, a repeating mains power failure, "
-            "or a freezer door left open for 75 s of every 120 s."
+            "the freezer door and incubator access door left open for 75 s of every 120 s, "
+            "or a device fault (freezer compressor, incubator fan) for 45 s of every 120 s."
         ),
     )
     parser.add_argument(
@@ -94,10 +95,13 @@ def freezer_reading(state: MachineState, elapsed: float, interval: float, scenar
         state.extra.pop("door_open_since", None)
         door_open_seconds = 0.0
 
+    # The unit's own fault code, as its display would show it. A failed compressor stops cooling.
+    device_fault = "COMPRESSOR_FAULT" if scenario == "device-fault" and in_event else "NONE"
+
     if scenario == "temperature-excursion" and in_event:
         compressor_running = True
         state.temperature_c = -67.0
-    elif not mains_power:
+    elif not mains_power or device_fault != "NONE":
         compressor_running = False
         state.temperature_c += (ambient_c - state.temperature_c) * 0.0012 * interval
     elif door_open:
@@ -122,7 +126,15 @@ def freezer_reading(state: MachineState, elapsed: float, interval: float, scenar
         "doorOpenSeconds": {"value": round(door_open_seconds), "unit": "s"},
         "compressorState": {"value": "RUNNING" if compressor_running else "IDLE"},
         "powerSource": {"value": power_label(mains_power)},
+        "deviceFault": {"value": device_fault},
     }
+
+
+def incubator_door_open(elapsed: float, scenario: str) -> bool:
+    """Short routine openings (5 s every 70 s); in door-left-open, one long opening per cycle."""
+    if scenario == "door-left-open" and elapsed % CYCLE_SECONDS < DOOR_LEFT_OPEN_SECONDS:
+        return True
+    return 24 <= elapsed % 70 < 29
 
 
 def incubator_reading(
@@ -179,8 +191,11 @@ def incubator_reading(
         "heaterOutputPercent": {"value": round(min(100.0, heater_percent)), "unit": "%"},
         "ambientTemperature": {"value": round(ambient_c, 1), "unit": "°C"},
         "backupBatteryLevel": {"value": round(state.battery_percent), "unit": "%"},
-        "accessDoorOpen": {"value": 24 <= elapsed % 70 < 29},
+        "accessDoorOpen": {"value": incubator_door_open(elapsed, scenario)},
         "powerSource": {"value": power_label(mains_power)},
+        # The incubator's own fault code. A failed fan is serious even while the air still reads normal:
+        # without airflow the heat no longer spreads evenly.
+        "deviceFault": {"value": "FAN_FAULT" if scenario == "device-fault" and in_event else "NONE"},
     }
 
 

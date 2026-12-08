@@ -9,6 +9,7 @@ public record IncidentRecord(
         String metricKey,
         String operator,
         String referenceMetricKey,
+        String matchValue,
         double thresholdValue,
         String unit,
         String severity,
@@ -22,6 +23,7 @@ public record IncidentRecord(
         Instant resolvedAt,
         Instant acknowledgedAt,
         String acknowledgedBy,
-        String acknowledgementComment
+        String acknowledgementComment,
+        int notificationLevel
 ) {
 }

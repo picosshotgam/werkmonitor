@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Alert, EquipmentOverview, StreamState } from '../types/monitoring'
-import type { MachineDetail } from '../hooks/useMonitoring'
+import { OPEN_ALERTS_PAGE_SIZE } from '../hooks/useMonitoring'
+import type { AlertPage, MachineDetail } from '../hooks/useMonitoring'
 import { formatLabel, formatMetric, formatMetricValue, formatRelativeTime, formatValueWithUnit } from '../utils/formatters'
 import {
   BATTERY_KEY,
@@ -41,6 +42,8 @@ type OverviewPageProps = {
   equipment: EquipmentOverview[]
   details: Record<string, MachineDetail>
   alerts: Alert[]
+  openAlertsPage: AlertPage
+  onOpenAlertsPageChange: (page: number) => void
   alertError: string | null
   isLoading: boolean
   streamState: StreamState
@@ -55,6 +58,8 @@ export default function OverviewPage({
   equipment,
   details,
   alerts,
+  openAlertsPage,
+  onOpenAlertsPageChange,
   alertError,
   isLoading,
   streamState,
@@ -110,20 +115,6 @@ export default function OverviewPage({
       <p className="visually-hidden" aria-live="polite">
         {openDoors.length > 0 ? `Door open: ${openDoors.map((item) => item.displayName).join(', ')}` : ''}
       </p>
-      {openDoors.length > 0 && (
-        <section className="door-strip" aria-label="Open doors">
-          <span className="door-strip-title">Open now</span>
-          {openDoors.map((item) => (
-            <button type="button" key={item.machineId} className="door-strip-item" onClick={() => onOpenMachine(item.machineId)}>
-              <span className="door-strip-name">
-                <strong>{item.displayName}</strong>
-                <span>{item.machineId}</span>
-              </span>
-              <DoorOpenBadge state={doors.get(item.machineId) ?? null} now={now} />
-            </button>
-          ))}
-        </section>
-      )}
 
       <section className="machine-tiles" aria-label="Machines">
         {visible.map((item) => (
@@ -146,7 +137,11 @@ export default function OverviewPage({
 
       <div className="dashboard-row">
         <AlertsPanel
-          alerts={alerts}
+          alerts={openAlertsPage.items}
+          page={openAlertsPage.page}
+          pageSize={OPEN_ALERTS_PAGE_SIZE}
+          total={openAlertsPage.total}
+          onPageChange={onOpenAlertsPageChange}
           error={alertError}
           onSelectMachine={onOpenMachine}
           onAcknowledge={onAcknowledge}
@@ -248,17 +243,33 @@ function MachineTile({ machine, detail, door, alerts, onOpen, now }: MachineTile
         </span>
       </span>
 
-      {alerts.length > 0 && (
-        <span className="tile-alerts">
-          {alerts.map((alert) => (
-            <span key={alert.id}>
-              <WarningIcon className="icon icon-inline" /> {alert.ruleName}
-              {alert.status === 'RESOLVED' && ' (back to normal, not acknowledged)'}
-            </span>
-          ))}
+      <TileAlerts alerts={alerts} />
+    </button>
+  )
+}
+
+/**
+ * The tile shows what is wrong now: one line per active alarm. Alarms that are back to normal and
+ * only wait for review are counted in one line; they are listed on the Alerts page.
+ */
+function TileAlerts({ alerts }: { alerts: Alert[] }) {
+  const active = alerts.filter((alert) => alert.status === 'ACTIVE')
+  const toReview = alerts.length - active.length
+  if (alerts.length === 0) return null
+
+  return (
+    <span className="tile-alerts">
+      {active.map((alert) => (
+        <span key={alert.id}>
+          <WarningIcon className="icon icon-inline" /> {alert.ruleName}
+        </span>
+      ))}
+      {toReview > 0 && (
+        <span className="tile-alerts-review">
+          {toReview} back to normal, waiting for review
         </span>
       )}
-    </button>
+    </span>
   )
 }
 

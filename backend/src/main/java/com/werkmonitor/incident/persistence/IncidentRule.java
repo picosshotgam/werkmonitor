@@ -13,6 +13,8 @@ import java.util.UUID;
  * @param pendingClearSince  first reading back in range while the clear delay runs, or null
  * @param referenceMetricKey for DEVIATES_FROM: the metric compared with, e.g. setpointTemperature;
  *                           the rule then checks value minus reference against ± thresholdValue
+ * @param matchValue         for EQUALS: the value that triggers, e.g. BATTERY; the alarm delay then
+ *                           means "in this state for longer than" (e.g. door OPEN for 60 s)
  * @param conditionMetricKey the rule applies only while this metric equals conditionValue, or null
  */
 public record IncidentRule(
@@ -22,6 +24,7 @@ public record IncidentRule(
         String metricKey,
         String operator,
         String referenceMetricKey,
+        String matchValue,
         double thresholdValue,
         String unit,
         String severity,
@@ -36,14 +39,23 @@ public record IncidentRule(
         String conditionValue
 ) {
     /** Which way a value is worse, for an incident's worst ("peak") value. */
-    public enum Worse { HIGHER, LOWER, FURTHER_FROM_ZERO }
+    public enum Worse { HIGHER, LOWER, FURTHER_FROM_ZERO, MATCH }
 
     public Worse worse() {
         return switch (operator) {
             case "GREATER_THAN" -> Worse.HIGHER;
             case "LESS_THAN" -> Worse.LOWER;
             case "DEVIATES_FROM" -> Worse.FURTHER_FROM_ZERO;
+            case "EQUALS", "NOT_EQUALS" -> Worse.MATCH;
             default -> throw new IllegalStateException("Unsupported incident comparison operator: " + operator);
         };
+    }
+
+    /**
+     * For EQUALS and NOT_EQUALS: whether this text is the alarm state. EQUALS alarms on the match
+     * value (powerSource BATTERY), NOT_EQUALS on anything else (deviceFault other than NONE).
+     */
+    public boolean isAlarmState(String value) {
+        return "NOT_EQUALS".equals(operator) != matchValue.equals(value);
     }
 }

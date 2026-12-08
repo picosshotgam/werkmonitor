@@ -1,28 +1,43 @@
 import { Fragment, useEffect, useState } from 'react'
 import { fetchIncidentEvents } from '../hooks/useMonitoring'
 import type { Alert, IncidentEvent } from '../types/monitoring'
-import { ALERT_STATE_LABELS, ALERT_STATE_TONES, alertState, alertValueText, needsAcknowledgement } from '../utils/alerts'
+import { ALERT_STATE_LABELS, ALERT_STATE_TONES, alertState, alertValueText, isEscalated, needsAcknowledgement } from '../utils/alerts'
 import { ruleLimitText } from '../utils/metrics'
 import { formatLabel, formatPreciseTimestamp, formatTimestamp } from '../utils/formatters'
+import Pager from './Pager'
 
 type AlertsViewProps = {
+  /** One page of the incident history. */
   alerts: Alert[]
+  page: number
+  pageSize: number
+  total: number
+  onPageChange: (page: number) => void
   error: string | null
   onSelectMachine: (machineId: string) => void
   onAcknowledge: (alert: Alert) => void
 }
 
-const COLUMN_COUNT = 9
+const COLUMN_COUNT = 8
 
 /** Incident history across all machines: active first, then unacknowledged, then newest. */
-export default function AlertsView({ alerts, error, onSelectMachine, onAcknowledge }: AlertsViewProps) {
+export default function AlertsView({
+  alerts,
+  page,
+  pageSize,
+  total,
+  onPageChange,
+  error,
+  onSelectMachine,
+  onAcknowledge,
+}: AlertsViewProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   return (
     <section className="panel alerts-history" aria-labelledby="alert-history-title">
       <header className="panel-header">
         <h2 id="alert-history-title">Incident history</h2>
-        <span className="panel-header-note">Latest {alerts.length} incidents · open first</span>
+        <span className="panel-header-note">{total} incidents · open first</span>
       </header>
       {error && <p className="panel-message panel-message-error" role="status">Alerts are unavailable. {error}</p>}
       <div className="table-scroll">
@@ -37,7 +52,6 @@ export default function AlertsView({ alerts, error, onSelectMachine, onAcknowled
               <th scope="col">Outside limit since</th>
               <th scope="col">Back to normal</th>
               <th scope="col">Acknowledgement</th>
-              <th scope="col"><span className="visually-hidden">Audit trail</span></th>
             </tr>
           </thead>
           <tbody>
@@ -51,6 +65,7 @@ export default function AlertsView({ alerts, error, onSelectMachine, onAcknowled
                       <span className={`status-pill status-${ALERT_STATE_TONES[state]}`}>
                         <span className="status-dot" aria-hidden="true" />{ALERT_STATE_LABELS[state]}
                       </span>
+                      {isEscalated(alert) && <span className="escalated-tag">Escalated</span>}
                     </td>
                     <td>
                       <button type="button" className="link-button" onClick={() => onSelectMachine(alert.machineId)}>
@@ -72,27 +87,27 @@ export default function AlertsView({ alerts, error, onSelectMachine, onAcknowled
                     </td>
                     <td>{alert.resolvedAt ? <time dateTime={alert.resolvedAt}>{formatTimestamp(alert.resolvedAt)}</time> : '—'}</td>
                     <td className="ack-cell">
-                      {needsAcknowledgement(alert) ? (
-                        <button type="button" className="button button-small" onClick={() => onAcknowledge(alert)}>
-                          Acknowledge
+                      <div className="ack-cell-row">
+                        {needsAcknowledgement(alert) ? (
+                          <button type="button" className="button button-small" onClick={() => onAcknowledge(alert)}>
+                            Acknowledge
+                          </button>
+                        ) : (
+                          <div>
+                            <strong>{alert.acknowledgedBy}</strong>{' '}
+                            <span className="cell-sub">{formatTimestamp(alert.acknowledgedAt ?? undefined)}</span>
+                            <span className="ack-comment">{alert.acknowledgementComment}</span>
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          className="link-button"
+                          aria-expanded={expanded}
+                          onClick={() => setExpandedId(expanded ? null : alert.id)}
+                        >
+                          {expanded ? 'Hide trail' : 'Audit trail'}
                         </button>
-                      ) : (
-                        <>
-                          <strong>{alert.acknowledgedBy}</strong>{' '}
-                          <span className="cell-sub">{formatTimestamp(alert.acknowledgedAt ?? undefined)}</span>
-                          <span className="ack-comment">{alert.acknowledgementComment}</span>
-                        </>
-                      )}
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="link-button"
-                        aria-expanded={expanded}
-                        onClick={() => setExpandedId(expanded ? null : alert.id)}
-                      >
-                        {expanded ? 'Hide trail' : 'Audit trail'}
-                      </button>
+                      </div>
                     </td>
                   </tr>
                   {expanded && (
@@ -111,8 +126,12 @@ export default function AlertsView({ alerts, error, onSelectMachine, onAcknowled
           </tbody>
         </table>
       </div>
+      <Pager page={page} pageSize={pageSize} total={total} noun="incidents" onPageChange={(next) => {
+        setExpandedId(null)
+        onPageChange(next)
+      }} />
       <p className="panel-footnote">
-        Thresholds are not approved hospital alarm limits. Alerts are shown on screen only; no notifications are sent.
+        Thresholds and delays are demo values, not approved hospital alarm limits.
       </p>
     </section>
   )
@@ -122,6 +141,8 @@ const EVENT_LABELS: Record<IncidentEvent['eventType'], string> = {
   OPENED: 'Alarm opened',
   ACKNOWLEDGED: 'Acknowledged',
   RESOLVED: 'Back to normal',
+  NOTIFIED: 'Notified',
+  ESCALATED: 'Escalated',
 }
 
 /** The incident's append-only audit trail, loaded when the row is expanded. */
@@ -152,7 +173,7 @@ function AuditTrail({ alert }: { alert: Alert }) {
           <time dateTime={event.occurredAt}>{formatPreciseTimestamp(event.occurredAt)}</time>
           <strong>{EVENT_LABELS[event.eventType]}</strong>
           <span>
-            by {event.actor}
+            {event.eventType === 'NOTIFIED' ? 'to' : 'by'} {event.actor}
             {event.value != null && ` · ${alertValueText(alert, event.value)}`}
             {event.comment && ` · ${event.comment}`}
           </span>

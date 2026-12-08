@@ -14,11 +14,22 @@ import { isMoreRecentReading, mergeReading } from '../utils/metrics'
 export const READING_LIMIT = 120
 /** Open alerts loaded at once (API maximum is 50); badges show "50+" when the list is full. */
 export const ALERT_LIMIT = 50
-const ALERT_HISTORY_LIMIT = 50
+/** Rows per page: the Overview's Open alerts panel and the Alerts page's incident history. */
+export const OPEN_ALERTS_PAGE_SIZE = 8
+export const HISTORY_PAGE_SIZE = 20
 const ALERT_REFRESH_INTERVAL_MS = 5_000
 const STREAM_URL = '/api/v1/measurements/stream'
 const FIRST_RETRY_DELAY_MS = 2_000
 const MAX_RETRY_DELAY_MS = 30_000
+
+/** One page of a longer list, and how many items there are in total. */
+export type AlertPage = {
+  items: Alert[]
+  total: number
+  page: number
+}
+
+const EMPTY_PAGE: AlertPage = { items: [], total: 0, page: 0 }
 
 export type MachineDetail = {
   readings: MeasurementBatch[]
@@ -42,6 +53,22 @@ async function fetchList<T>(url: string, signal?: AbortSignal): Promise<T[]> {
   const result = await fetchJson(url, signal)
   if (!Array.isArray(result)) throw new Error('The WerkMonitor API returned an unexpected response.')
   return result as T[]
+}
+
+/** Loads one page of alerts; the API sends the total count in the X-Total-Count header. */
+async function fetchAlertPage(status: string, page: number, pageSize: number, signal: AbortSignal): Promise<AlertPage> {
+  const url = `/api/v1/incidents?status=${status}&limit=${pageSize}&offset=${page * pageSize}`
+  const response = await fetch(url, { headers: { Accept: 'application/json' }, signal })
+  if (!response.ok) throw new Error(`WerkMonitor API returned HTTP ${response.status}.`)
+  const items: unknown = await response.json()
+  if (!Array.isArray(items)) throw new Error('The WerkMonitor API returned an unexpected response.')
+  const total = Number(response.headers.get('X-Total-Count') ?? items.length)
+  return { items: items as Alert[], total: Number.isFinite(total) ? total : items.length, page }
+}
+
+/** The last page that has items, for a page number that is now past the end (e.g. after acknowledging). */
+function lastPage(total: number, pageSize: number) {
+  return Math.max(0, Math.ceil(total / pageSize) - 1)
 }
 
 /** Loads an incident's audit trail (opened, acknowledged, resolved), oldest first. */
@@ -81,7 +108,10 @@ export function useMonitoring(includeAlertHistory: boolean) {
   const [detailCache, setDetailCache] = useState<DetailCache>({ sequence: 0, byMachine: {} })
   const [detailError, setDetailError] = useState<string | null>(null)
   const [openAlerts, setOpenAlerts] = useState<Alert[]>([])
-  const [alertHistory, setAlertHistory] = useState<Alert[]>([])
+  const [openAlertsPage, setOpenAlertsPage] = useState<AlertPage>(EMPTY_PAGE)
+  const [openAlertsPageNumber, setOpenAlertsPageNumber] = useState(0)
+  const [alertHistory, setAlertHistory] = useState<AlertPage>(EMPTY_PAGE)
+  const [historyPageNumber, setHistoryPageNumber] = useState(0)
   const [alertError, setAlertError] = useState<string | null>(null)
   const [streamState, setStreamState] = useState<StreamState>('connecting')
   const [resyncSequence, setResyncSequence] = useState(0)
@@ -163,18 +193,25 @@ export function useMonitoring(includeAlertHistory: boolean) {
   }, [missingMachineIds, resyncSequence])
 
   // Open alerts across all machines: still active, or back to normal but not acknowledged yet.
-  // The full history is loaded only while the Alerts view is open.
+  // The first ALERT_LIMIT feed the tiles, badges and pop-ups; the Open alerts panel and the
+  // incident history (only while the Alerts view is open) are loaded a page at a time.
   useEffect(() => {
     const controller = new AbortController()
     lastAlertRefreshRef.current = Date.now()
     const requests: Promise<unknown>[] = [
       fetchList<Alert>(`/api/v1/incidents?status=OPEN&limit=${ALERT_LIMIT}`, controller.signal)
         .then(setOpenAlerts),
+      fetchAlertPage('OPEN', openAlertsPageNumber, OPEN_ALERTS_PAGE_SIZE, controller.signal).then((page) => {
+        if (page.items.length === 0 && page.page > 0) setOpenAlertsPageNumber(lastPage(page.total, OPEN_ALERTS_PAGE_SIZE))
+        else setOpenAlertsPage(page)
+      }),
     ]
     if (includeAlertHistory) {
       requests.push(
-        fetchList<Alert>(`/api/v1/incidents?status=ALL&limit=${ALERT_HISTORY_LIMIT}`, controller.signal)
-          .then(setAlertHistory),
+        fetchAlertPage('ALL', historyPageNumber, HISTORY_PAGE_SIZE, controller.signal).then((page) => {
+          if (page.items.length === 0 && page.page > 0) setHistoryPageNumber(lastPage(page.total, HISTORY_PAGE_SIZE))
+          else setAlertHistory(page)
+        }),
       )
     }
     Promise.all(requests)
@@ -183,7 +220,7 @@ export function useMonitoring(includeAlertHistory: boolean) {
         if (!isAbort(error)) setAlertError(errorMessage(error, 'Could not load alerts.'))
       })
     return () => controller.abort()
-  }, [alertSequence, resyncSequence, includeAlertHistory])
+  }, [alertSequence, resyncSequence, includeAlertHistory, openAlertsPageNumber, historyPageNumber])
 
   const handleMeasurement = useCallback((event: LiveMeasurementEvent) => {
     const { measurement, activeIncidentCount } = event
@@ -289,7 +326,10 @@ export function useMonitoring(includeAlertHistory: boolean) {
     details,
     selectedDetail: selectedMachineId ? details[selectedMachineId] : undefined,
     openAlerts,
+    openAlertsPage,
+    setOpenAlertsPageNumber,
     alertHistory,
+    setHistoryPageNumber,
     streamState,
     error: equipmentError ?? detailError,
     alertError,

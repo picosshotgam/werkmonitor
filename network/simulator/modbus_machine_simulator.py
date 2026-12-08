@@ -7,6 +7,7 @@ Input registers (function code 4, signed 16-bit):
     1  temperature setpoint, tenths of °C
     2  ambient (room) temperature, tenths of °C
     3  backup battery level, percent
+    4  device fault code: 0 none, 1 temperature probe fault, 2 compressor fault
 
 Coils (function code 1):
     0  door open
@@ -30,12 +31,15 @@ INPUT_REGISTER_KEYS = (
     "setpoint_tenths_c",
     "ambient_tenths_c",
     "battery_percent",
+    "fault_code",
 )
 COIL_KEYS = ("door_open", "compressor_running", "mains_power")
 
 SETPOINT_C = 4.0
 CYCLE_SECONDS = 120.0
 EXCURSION_SECONDS = 45.0
+# In the door-left-open scenario the door stays open this long in each cycle.
+DOOR_LEFT_OPEN_SECONDS = 75.0
 
 
 def parse_args() -> argparse.Namespace:
@@ -45,7 +49,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--update-seconds", type=float, default=1.0, help="Simulator update interval.")
     parser.add_argument(
         "--scenario",
-        choices=("normal", "warm-excursion", "power-failure"),
+        choices=("normal", "warm-excursion", "power-failure", "door-left-open", "device-fault"),
         default="normal",
         help="Data pattern to simulate (default: normal).",
     )
@@ -122,6 +126,8 @@ async def update_environment(
 
         ambient_c = 22.0 + math.sin(elapsed / 120.0) * 0.8 + random.uniform(-0.1, 0.1)
         door_open = 20.0 <= elapsed % 60.0 < 30.0
+        if scenario == "door-left-open" and elapsed % CYCLE_SECONDS < DOOR_LEFT_OPEN_SECONDS:
+            door_open = True
 
         if scenario == "warm-excursion" and in_event:
             compressor_running = True
@@ -130,6 +136,10 @@ async def update_environment(
             # The refrigeration unit is off; the cabinet warms slowly toward room temperature.
             compressor_running = False
             temperature_c += (ambient_c - temperature_c) * 0.004 * interval
+        elif door_open and scenario == "door-left-open":
+            # Warm room air flows in faster than the compressor can remove it.
+            compressor_running = True
+            temperature_c += (ambient_c - temperature_c) * 0.002 * interval
         else:
             slow_drift = math.sin(elapsed / 45.0) * 0.2
             target_c = SETPOINT_C + slow_drift + random.uniform(-0.05, 0.05)
@@ -137,7 +147,12 @@ async def update_environment(
             temperature_c += (target_c - temperature_c) * min(1.0, 0.15 * interval)
             compressor_running = temperature_c > SETPOINT_C - 0.05 or 10.0 <= elapsed % 40.0 < 28.0
 
-        state["temperature_tenths_c"] = round(temperature_c * 10)
+        # device-fault: the temperature probe fails. The display value freezes at its last reading,
+        # so the temperature looks normal; only the fault code shows that it can no longer be trusted.
+        probe_fault = scenario == "device-fault" and in_event
+        state["fault_code"] = 1 if probe_fault else 0
+        if not probe_fault:
+            state["temperature_tenths_c"] = round(temperature_c * 10)
         state["setpoint_tenths_c"] = round(SETPOINT_C * 10)
         state["ambient_tenths_c"] = round(ambient_c * 10)
         state["battery_percent"] = round(battery_percent)
@@ -149,7 +164,8 @@ async def update_environment(
             f"[SIM] temperature={state['temperature_tenths_c'] / 10:.1f} C "
             f"door={'OPEN' if door_open else 'CLOSED'} "
             f"compressor={'RUNNING' if compressor_running else 'IDLE'} "
-            f"power={'MAINS' if mains_power else 'BATTERY'} battery={state['battery_percent']}%",
+            f"power={'MAINS' if mains_power else 'BATTERY'} battery={state['battery_percent']}% "
+            f"fault={state['fault_code']}",
             flush=True,
         )
         await asyncio.sleep(interval)
@@ -165,6 +181,7 @@ async def run() -> None:
         "setpoint_tenths_c": 40,
         "ambient_tenths_c": 220,
         "battery_percent": 100,
+        "fault_code": 0,
         "door_open": False,
         "compressor_running": True,
         "mains_power": True,

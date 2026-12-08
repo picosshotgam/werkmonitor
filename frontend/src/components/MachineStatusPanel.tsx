@@ -1,7 +1,7 @@
 import type { Alert, EquipmentOverview, IncidentRule, MeasurementBatch } from '../types/monitoring'
 import { formatLabel, formatMetric, formatTimestamp, formatValueWithUnit } from '../utils/formatters'
 import { SETPOINT_KEY, machineCondition, ruleConditionText, ruleLimitText, sortedEntries } from '../utils/metrics'
-import { alertValueText } from '../utils/alerts'
+import { alertValueText, isStateAlert } from '../utils/alerts'
 import { CheckIcon, WarningIcon } from './Icons'
 
 type MachineStatusPanelProps = {
@@ -43,7 +43,9 @@ export default function MachineStatusPanel({ machine, latestReading, rules, aler
               <li key={alert.id}>
                 <strong>{alert.ruleName}</strong>
                 <span>
-                  Latest {alertValueText(alert, alert.latestValue)} · worst {alertValueText(alert, alert.peakValue)}
+                  {isStateAlert(alert)
+                    ? alertValueText(alert, alert.latestValue)
+                    : `Latest ${alertValueText(alert, alert.latestValue)} · worst ${alertValueText(alert, alert.peakValue)}`}
                   {' '}· outside limit since {formatTimestamp(alert.conditionStartedAt)}
                   {alert.acknowledgedBy ? ` · acknowledged by ${alert.acknowledgedBy}` : ' · not acknowledged'}
                 </span>

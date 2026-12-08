@@ -79,3 +79,11 @@ export const DoorIcon = (props: IconProps) => (
 export const DoorOpenIcon = (props: IconProps) => (
   <Svg {...props}><path d="M4 20.5h16" /><path d="M6 20.5V4.5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v16" /><path d="M6 3.8l7 2.2v15" /><path d="M10.5 12.5v.01" /></Svg>
 )
+
+export const SoundOnIcon = (props: IconProps) => (
+  <Svg {...props}><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4 4 0 0 1 0 6" /><path d="M18 6.5a7.5 7.5 0 0 1 0 11" /></Svg>
+)
+
+export const SoundOffIcon = (props: IconProps) => (
+  <Svg {...props}><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M16 9.5l5 5" /><path d="M21 9.5l-5 5" /></Svg>
+)

@@ -25,6 +25,10 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+# The device reports a number; WerkMonitor stores the code as text, like the other machines send it.
+FAULT_CODES = {0: "NONE", 1: "PROBE_FAULT", 2: "COMPRESSOR_FAULT"}
+
+
 def to_signed16(value: int) -> int:
     return value - 0x10000 if value >= 0x8000 else value
 
@@ -33,6 +37,7 @@ def build_measurements(registers: list[int], coils: list[bool]) -> dict[str, dic
     """Convert the simulator's register map into WerkMonitor metric values."""
     temperature_c, setpoint_c, ambient_c = (to_signed16(value) / 10.0 for value in registers[:3])
     battery_percent = registers[3]
+    fault_code = FAULT_CODES.get(registers[4], f"UNKNOWN_{registers[4]}")
     door_open, compressor_running, mains_power = coils[:3]
     return {
         "internalTemperature": {"value": round(temperature_c, 1), "unit": "°C"},
@@ -42,6 +47,7 @@ def build_measurements(registers: list[int], coils: list[bool]) -> dict[str, dic
         "doorStatus": {"value": "OPEN" if door_open else "CLOSED"},
         "compressorState": {"value": "RUNNING" if compressor_running else "IDLE"},
         "powerSource": {"value": "MAINS" if mains_power else "BATTERY"},
+        "deviceFault": {"value": fault_code},
     }
 
 
@@ -97,7 +103,7 @@ def run() -> None:
 
                 register_response = client.read_input_registers(
                     address=0,
-                    count=4,
+                    count=5,
                     device_id=args.device_id,
                 )
                 coil_response = client.read_coils(
@@ -126,6 +132,7 @@ def run() -> None:
                     f"door={measurements['doorStatus']['value']} | "
                     f"power={measurements['powerSource']['value']} "
                     f"battery={measurements['backupBatteryLevel']['value']}% | "
+                    f"fault={measurements['deviceFault']['value']} | "
                     f"HTTP {status} {response.get('status', 'unknown')}",
                     flush=True,
                 )

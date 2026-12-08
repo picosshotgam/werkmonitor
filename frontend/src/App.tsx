@@ -1,11 +1,14 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import type { Alert, IncidentRule, MeasurementBatch } from './types/monitoring'
-import { ALERT_LIMIT, useMonitoring } from './hooks/useMonitoring'
+import { ALERT_LIMIT, HISTORY_PAGE_SIZE, useMonitoring } from './hooks/useMonitoring'
+import { useAlarmSound } from './hooks/useAlarmSound'
+import { useAlarmPopups } from './hooks/useAlarmPopups'
 import { needsAcknowledgement } from './utils/alerts'
 import { machineDoorState } from './utils/door'
 import { downloadReadingsCsv } from './utils/csvExport'
 import { numericMetricKeys, primaryTemperatureKey } from './utils/metrics'
 import AcknowledgeDialog from './components/AcknowledgeDialog'
+import AlarmPopups from './components/AlarmPopups'
 import AlertsView from './components/AlertsView'
 import { DownloadIcon, RefreshIcon } from './components/Icons'
 import MachineBar from './components/MachineBar'
@@ -53,6 +56,8 @@ function App() {
     openAlerts,
     streamState,
   } = monitoring
+  const alarmSound = useAlarmSound(openAlerts)
+  const alarmPopups = useAlarmPopups(openAlerts)
   const unacknowledgedCount = openAlerts.filter(needsAcknowledgement).length
   // The list is capped, so a full list may hide more alerts.
   const unacknowledgedLabel = openAlerts.length >= ALERT_LIMIT ? `${unacknowledgedCount}+` : String(unacknowledgedCount)
@@ -107,6 +112,8 @@ function App() {
           activeAlertCount={unacknowledgedCount}
           activeAlertLabel={unacknowledgedLabel}
           onOpenAlerts={() => setView('alerts')}
+          soundMode={alarmSound.mode}
+          onToggleSound={alarmSound.toggle}
         />
 
         <main className="content">
@@ -144,6 +151,8 @@ function App() {
               equipment={equipment}
               details={details}
               alerts={openAlerts}
+              openAlertsPage={monitoring.openAlertsPage}
+              onOpenAlertsPageChange={monitoring.setOpenAlertsPageNumber}
               alertError={monitoring.alertError}
               isLoading={monitoring.isEquipmentLoading}
               streamState={streamState}
@@ -190,7 +199,11 @@ function App() {
 
           {view === 'alerts' && (
             <AlertsView
-              alerts={monitoring.alertHistory}
+              alerts={monitoring.alertHistory.items}
+              page={monitoring.alertHistory.page}
+              pageSize={HISTORY_PAGE_SIZE}
+              total={monitoring.alertHistory.total}
+              onPageChange={monitoring.setHistoryPageNumber}
               error={monitoring.alertError}
               onSelectMachine={openMachine}
               onAcknowledge={setAcknowledging}
@@ -198,9 +211,22 @@ function App() {
           )}
 
           <p className="demo-note">
-            Readings come from equipment simulators. Alarm thresholds are not approved hospital alarm limits and do not trigger notifications.
+            Readings come from equipment simulators. Alarm thresholds and delays are demo values, not approved hospital alarm limits.
           </p>
         </main>
+
+        <AlarmPopups
+          popups={alarmPopups.popups}
+          equipment={equipment}
+          onView={(alert) => openMachine(alert.machineId)}
+          onAcknowledge={setAcknowledging}
+          onDismiss={alarmPopups.dismiss}
+          onDismissAll={alarmPopups.dismissAll}
+          onViewAll={() => {
+            alarmPopups.dismissAll()
+            setView('alerts')
+          }}
+        />
 
         <AcknowledgeDialog
           alert={acknowledging}
