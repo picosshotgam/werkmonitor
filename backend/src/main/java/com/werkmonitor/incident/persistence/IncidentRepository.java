@@ -143,6 +143,45 @@ public class IncidentRepository {
         );
     }
 
+    /** Resolves an incident without changing its latest value (no-data alarms: the gap length stays). */
+    public void resolveIncidentKeepingValue(UUID incidentId, Instant resolvedAt) {
+        jdbcTemplate.update("""
+                        UPDATE incidents
+                        SET status = 'RESOLVED', updated_at = ?, resolved_at = ?
+                        WHERE id = ? AND status = 'ACTIVE'
+                        """,
+                toUtc(resolvedAt),
+                toUtc(resolvedAt),
+                incidentId
+        );
+    }
+
+    /** Enabled no-data rules of all machines. */
+    public List<IncidentRule> findEnabledNoDataRules() {
+        return jdbcTemplate.query(
+                "SELECT " + RULE_COLUMNS + " FROM incident_rules WHERE comparison_operator = 'NO_DATA' AND enabled = TRUE ORDER BY id",
+                (resultSet, rowNumber) -> mapIncidentRule(resultSet)
+        );
+    }
+
+    /** Locks one rule, so the no-data check and incoming readings never change it at the same time. */
+    public Optional<IncidentRule> lockEnabledRule(UUID ruleId) {
+        return jdbcTemplate.query(
+                "SELECT " + RULE_COLUMNS + " FROM incident_rules WHERE id = ? AND enabled = TRUE FOR UPDATE",
+                (resultSet, rowNumber) -> mapIncidentRule(resultSet),
+                ruleId
+        ).stream().findFirst();
+    }
+
+    /** When the backend last received a reading from the machine (server clock), if ever. */
+    public Optional<Instant> findLastReceivedAt(String machineId) {
+        return jdbcTemplate.query(
+                "SELECT received_at FROM measurement_batches WHERE machine_id = ? ORDER BY received_at DESC LIMIT 1",
+                (resultSet, rowNumber) -> toInstant(resultSet, "received_at"),
+                machineId
+        ).stream().findFirst();
+    }
+
     /** Stores the rule's delay state together with the time of the reading just evaluated. */
     public void updateRuleState(
             UUID ruleId,

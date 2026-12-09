@@ -1,5 +1,6 @@
 package com.werkmonitor.incident.api;
 
+import java.security.Principal;
 import com.werkmonitor.incident.application.IncidentAcknowledgementService;
 import com.werkmonitor.incident.application.IncidentQueryService;
 import jakarta.validation.Valid;
@@ -55,9 +56,11 @@ public class AlertController {
     @PostMapping("/{incidentId}/acknowledge")
     public AlertResponse acknowledge(
             @PathVariable("incidentId") UUID incidentId,
-            @Valid @RequestBody AcknowledgeRequest request
+            @Valid @RequestBody AcknowledgeRequest request,
+            Principal user
     ) {
-        return acknowledgementService.acknowledge(incidentId, request.acknowledgedBy(), request.comment());
+        // The person comes from the login session, never from the request body.
+        return acknowledgementService.acknowledge(incidentId, user.getName(), request.comment());
     }
 
     /** The incident's audit trail, oldest first. */

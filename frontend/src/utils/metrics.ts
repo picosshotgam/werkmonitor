@@ -36,6 +36,8 @@ export const DEVIATES_FROM = 'DEVIATES_FROM'
 export const EQUALS = 'EQUALS'
 /** The alarm state is any value other than the rule's value, e.g. deviceFault other than NONE. */
 export const NOT_EQUALS = 'NOT_EQUALS'
+/** The machine sent no reading for longer than the threshold (seconds). */
+export const NO_DATA = 'NO_DATA'
 
 /** A rule on a text or yes/no state (power source, door, fault code) rather than on a number. */
 export function isStateOperator(operator: string) {
@@ -147,6 +149,7 @@ export function ruleLimitText(
 ) {
   if (rule.operator === EQUALS) return `is ${formatStateValue(rule.matchValue)}`
   if (rule.operator === NOT_EQUALS) return `is not ${formatStateValue(rule.matchValue)}`
+  if (rule.operator === NO_DATA) return `no reading for more than ${formatValueWithUnit(rule.thresholdValue, rule.unit)}`
   const limit = formatValueWithUnit(rule.thresholdValue, rule.unit)
   if (rule.operator === DEVIATES_FROM) return `± ${limit} from ${referenceLabel(rule.referenceMetricKey)}`
   return `${rule.operator === 'GREATER_THAN' ? '>' : '<'} ${limit}`

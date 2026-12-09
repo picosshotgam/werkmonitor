@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import math
 import random
 import time
@@ -16,6 +17,10 @@ from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+
+# Gateways are not people and cannot log in: they send the backend's device API key.
+# Set WERKMONITOR_API_KEY outside local development (backend: INTAKE_API_KEY).
+API_KEY = os.environ.get("WERKMONITOR_API_KEY", "local-dev-only-intake-key")
 
 CYCLE_SECONDS = 120.0
 EVENT_SECONDS = 45.0
@@ -208,7 +213,7 @@ def post_measurement(backend_url: str, machine_id: str, sequence: int, measureme
     request = Request(
         f"{backend_url.rstrip('/')}/api/v1/machines/{quote(machine_id, safe='')}/measurements",
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers={"Content-Type": "application/json", "Accept": "application/json", "X-Api-Key": API_KEY},
         method="POST",
     )
     with urlopen(request, timeout=5) as response:

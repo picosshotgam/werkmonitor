@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { MaintenanceWindow } from '../hooks/useMaintenance'
 import type { Alert, EquipmentOverview, StreamState } from '../types/monitoring'
 import { OPEN_ALERTS_PAGE_SIZE } from '../hooks/useMonitoring'
 import type { AlertPage, MachineDetail } from '../hooks/useMonitoring'
@@ -50,6 +51,7 @@ type OverviewPageProps = {
   onOpenMachine: (machineId: string) => void
   onViewAlerts: () => void
   onAcknowledge: (alert: Alert) => void
+  maintenance: Record<string, MaintenanceWindow>
   now: number
 }
 
@@ -66,6 +68,7 @@ export default function OverviewPage({
   onOpenMachine,
   onViewAlerts,
   onAcknowledge,
+  maintenance,
   now,
 }: OverviewPageProps) {
   const [filter, setFilter] = useState<Filter>('all')
@@ -125,6 +128,7 @@ export default function OverviewPage({
             door={doors.get(item.machineId) ?? null}
             alerts={alerts.filter((alert) => alert.machineId === item.machineId)}
             onOpen={() => onOpenMachine(item.machineId)}
+            maintenance={maintenance[item.machineId]}
             now={now}
           />
         ))}
@@ -174,10 +178,11 @@ type MachineTileProps = {
   door: DoorState | null
   alerts: Alert[]
   onOpen: () => void
+  maintenance?: MaintenanceWindow
   now: number
 }
 
-function MachineTile({ machine, detail, door, alerts, onOpen, now }: MachineTileProps) {
+function MachineTile({ machine, detail, door, alerts, onOpen, maintenance, now }: MachineTileProps) {
   const condition = machineCondition(machine, now)
   const measurements = machine.latestReading?.measurements
   const temperatureKey = primaryTemperatureKey(measurements)
@@ -213,6 +218,11 @@ function MachineTile({ machine, detail, door, alerts, onOpen, now }: MachineTile
           {condition.label}
         </span>
         <DoorOpenBadge state={door} now={now} />
+        {maintenance && (
+          <span className="maintenance-badge" title={`${maintenance.reason} · ${maintenance.startedBy}`}>
+            Maintenance until {formatClock(maintenance.endsAt)}
+          </span>
+        )}
       </span>
 
       <span className="tile-reading">
@@ -277,4 +287,9 @@ function formatDoor(value: unknown) {
   if (isDoorOpenValue(value)) return 'Open'
   if (value === false || value === 'CLOSED') return 'Closed'
   return String(value)
+}
+
+/** "14:30" */
+function formatClock(timestamp: string) {
+  return new Date(timestamp).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
 }

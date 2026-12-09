@@ -191,7 +191,7 @@ Demo delay settings (migration `V7`). The simulators compress time, so these are
 
 **State rules.** Besides "greater than", "less than" and "deviates from setpoint", a rule can check a text or yes/no value: *equals* (e.g. `powerSource` = `BATTERY`, `doorStatus` = `OPEN`) or *not equals* (e.g. `deviceFault` is not `NONE`). The alarm delay then means "in this state for longer than", so the door rules alarm after the door has been open for 60 s. If no reading arrives for more than 60 s, the pending alarm and clear timers start again, so a gap in the data is never counted as time in the state.
 
-There is no login yet, so the name entered when acknowledging is self-declared.
+Acknowledging needs a personal login; the name in the audit trail is taken from the login, not typed in.
 
 ## Notifications and escalation
 
@@ -215,6 +215,18 @@ The escalation delay (`werkmonitor.notifications.escalation-delay`) is 20 s in t
 **Pop-ups in the dashboard.** When a new alarm opens while the dashboard is open, a pop-up appears in the bottom-right corner with the rule, the machine, the value or fault code, and *Acknowledge* and *View machine* buttons. Critical pop-ups stay until someone reacts; warnings close by themselves after 15 s. At most three are shown at once, with a count of the rest. Acknowledging the alarm closes its pop-up. Alarms that were already open when the page loaded get no pop-up.
 
 **Alarm sound in the dashboard.** The *Alarm sound* button in the top bar makes the dashboard beep (three tones for critical alarms) and show a desktop notification when a new alarm opens while the page is open. Browsers only allow sound after a click, so it is off until switched on; after a page reload it asks for one click again. Alarms that were already open when the page loaded stay quiet.
+
+## No data, maintenance mode and login
+
+- **No data received:** an alarm opens when a machine sends nothing for its send interval × 6
+  missed readings (demo value; the hospital sets it).
+- **Maintenance mode:** technicians mute new alarms for a limited time with a reason; it ends by
+  itself and is logged.
+- **Login and roles:** acknowledging, resetting and maintenance need a personal login; the name in
+  the audit trail comes from the login.
+
+Details, design reasons and demo accounts: [docs/security/README.md](../security/README.md).
+Sources: [docs/sources.md](../sources.md).
 
 ## Incident test
 

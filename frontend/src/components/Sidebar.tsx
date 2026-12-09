@@ -1,9 +1,11 @@
 import { useId } from 'react'
+import { ROLE_LABELS } from '../hooks/useAuth'
+import type { CurrentUser } from '../hooks/useAuth'
 import type { EquipmentOverview, StreamState } from '../types/monitoring'
 import { connectionStatus, machineCondition } from '../utils/metrics'
-import { BellIcon, ChevronDownIcon, DoorOpenIcon, MachineIcon, OverviewIcon } from './Icons'
+import { BellIcon, ChevronDownIcon, DoorOpenIcon, MachineIcon, OverviewIcon, UsersIcon } from './Icons'
 
-export type View = 'overview' | 'machine' | 'alerts'
+export type View = 'overview' | 'machine' | 'alerts' | 'users'
 
 type SidebarProps = {
   view: View
@@ -19,6 +21,11 @@ type SidebarProps = {
   streamState: StreamState
   /** Machines whose door is open right now. */
   openDoorMachineIds: Set<string>
+  /** Shows the Users page link (administrators only). */
+  showUsers: boolean
+  user: CurrentUser
+  onChangePassword: () => void
+  onLogout: () => void
   now: number
 }
 
@@ -40,6 +47,10 @@ export default function Sidebar({
   onToggleMachines,
   streamState,
   openDoorMachineIds,
+  showUsers,
+  user,
+  onChangePassword,
+  onLogout,
   now,
 }: SidebarProps) {
   const machineListId = useId()
@@ -116,17 +127,42 @@ export default function Sidebar({
             <span className="nav-badge" aria-label={`${activeAlertLabel} not acknowledged`}>{activeAlertLabel}</span>
           )}
         </button>
+        {showUsers && (
+          <button
+            type="button"
+            className={`nav-item${view === 'users' ? ' nav-item-active' : ''}`}
+            aria-current={view === 'users' ? 'page' : undefined}
+            onClick={() => onViewChange('users')}
+          >
+            <UsersIcon /> <span>Users</span>
+          </button>
+        )}
       </nav>
 
-      <section className="sidebar-status" aria-label="System status">
-        <h2>System status</h2>
-        <div className="sidebar-status-box">
-          <span className={`stream-line stream-${streamState}`}>
-            <span className="status-dot" aria-hidden="true" />
-            {STREAM_LABELS[streamState]}
-          </span>
-          <span>{liveCount} of {equipment.length} machines sending data</span>
+      {/* Shown only when something is wrong: the screen may then show old data. */}
+      {(streamState !== 'connected' || liveCount < equipment.length) && (
+        <section className="sidebar-status" aria-label="Connection problem" role="status">
+          <div className="sidebar-status-box sidebar-status-problem">
+            {streamState !== 'connected' && (
+              <span className={`stream-line stream-${streamState}`}>
+                <span className="status-dot" aria-hidden="true" />
+                {STREAM_LABELS[streamState]}
+              </span>
+            )}
+            {liveCount < equipment.length && (
+              <span>{equipment.length - liveCount} of {equipment.length} machines not sending data</span>
+            )}
+          </div>
+        </section>
+      )}
+
+      <section className="sidebar-user" aria-label="Logged-in user">
+        <div className="sidebar-user-name">
+          <strong>{user.displayName}</strong>
+          <span>{user.username} · {ROLE_LABELS[user.role]}</span>
         </div>
+        <button type="button" className="link-button sidebar-user-link" onClick={onChangePassword}>Change password</button>
+        <button type="button" className="button sidebar-logout" onClick={onLogout}>Log out</button>
       </section>
     </aside>
   )

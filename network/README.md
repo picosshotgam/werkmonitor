@@ -74,3 +74,11 @@ To create and resolve a warm-temperature incident, start the simulator with this
 ```
 
 The scenario repeats a 120-second cycle: a 45-second warm excursion followed by 75 seconds of normal readings. `--scenario door-left-open` leaves the fridge door open for the first 75 seconds of each 120-second cycle; the compressor keeps running but the cabinet warms, and the *Door open too long* rule (60 s, migration V11) opens an alarm. `--scenario device-fault` reports a temperature probe fault for 45 seconds of each 120-second cycle: the temperature value freezes at its last reading and looks normal, and only the fault code shows the problem; the *Device fault* rule (migration V13) opens a critical alarm. `--scenario power-failure` simulates a mains outage on the same cycle: the compressor stops, the cabinet warms above the demo limit, and the backup battery drains below 30 % before recovering. The gateway forwards each reading; the backend opens an incident once the reading has stayed above the configured limit for the rule's alarm delay (10 s in the demo), and resolves it once readings have stayed back in range, past the rule's dead band, for the clear delay. The outage lasts 45 seconds so that the delayed alarms still open; the times are compressed (a real outage would take tens of minutes to warm a fridge). The dashboard receives measurement and incident count updates over SSE. The default `normal` scenario is unchanged.
+
+## API key
+
+The backend only accepts readings with its device API key in the `X-Api-Key` header (gateways
+cannot log in like people). The gateway and the REST simulator read it from the environment
+variable `WERKMONITOR_API_KEY`; without it they use the local development key
+`local-dev-only-intake-key`, which matches the backend default (`INTAKE_API_KEY`). Set both to a
+long random value outside local development. See [docs/security/README.md](../docs/security/README.md).

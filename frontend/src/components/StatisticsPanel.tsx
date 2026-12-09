@@ -6,7 +6,7 @@ import { formatDuration, openSeconds } from '../utils/door'
 import type { DoorState } from '../utils/door'
 import { formatLabel, formatTimestamp, formatValueWithUnit } from '../utils/formatters'
 import { BATTERY_KEY, alarmBounds, numericValue, primaryTemperatureKey } from '../utils/metrics'
-import { rememberOperatorName, storedOperatorName } from '../utils/operatorName'
+import { roleAllows, useAuthContext } from '../hooks/useAuth'
 
 const BATTERY_VOLTAGE_KEY = 'backupBatteryVoltage'
 const BATTERY_REPLACE_KEY = 'batteryReplaceDue'
@@ -28,6 +28,7 @@ type StatisticsPanelProps = {
 export default function StatisticsPanel({ machine, latestReading, rules, door, now }: StatisticsPanelProps) {
   const metricKey = primaryTemperatureKey(latestReading?.measurements) ?? null
   const { statistics, error, isLoading, reset } = useStatistics(machine.machineId, metricKey)
+  const auth = useAuthContext()
   const [isResetting, setIsResetting] = useState(false)
 
   if (!metricKey) return null
@@ -46,7 +47,13 @@ export default function StatisticsPanel({ machine, latestReading, rules, door, n
             ? <>Since {formatTimestamp(statistics.since)} · reset by {statistics.resetBy}</>
             : statistics ? 'Since the first stored reading · never reset' : null}
         </span>
-        <button type="button" className="button button-small" onClick={() => setIsResetting(true)} disabled={!statistics}>
+        <button
+          type="button"
+          className="button button-small"
+          onClick={() => auth.requireLogin(() => setIsResetting(true))}
+          disabled={!statistics || (auth.user !== null && !roleAllows(auth.user.role, 'resetCounters'))}
+          title={auth.user && !roleAllows(auth.user.role, 'resetCounters') ? 'Only technicians can reset the counters' : undefined}
+        >
           Reset counters
         </button>
       </header>
@@ -166,14 +173,13 @@ function replaceIn(days: number) {
 type ResetDialogProps = {
   open: boolean
   machineName: string
-  onReset: (resetBy: string, comment: string) => Promise<void>
+  onReset: (comment: string) => Promise<void>
   onClose: () => void
 }
 
-/** Asks who resets the counters and why; the reset is stored and cannot be undone. */
+/** Asks why the counters are reset; the reset is stored with the logged-in person and cannot be undone. */
 function ResetDialog({ open, machineName, onReset, onClose }: ResetDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const [name, setName] = useState(storedOperatorName)
   const [comment, setComment] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
@@ -193,16 +199,10 @@ function ResetDialog({ open, machineName, onReset, onClose }: ResetDialogProps) 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const trimmedName = name.trim()
-    if (!trimmedName) {
-      setError('Enter your name.')
-      return
-    }
     setIsSaving(true)
     setError(null)
     try {
-      await onReset(trimmedName, comment.trim())
-      rememberOperatorName(trimmedName)
+      await onReset(comment.trim())
       close()
     } catch (reason: unknown) {
       setError(reason instanceof Error ? reason.message : 'The counters could not be reset.')
@@ -229,19 +229,8 @@ function ResetDialog({ open, machineName, onReset, onClose }: ResetDialogProps) 
           <div className="ack-body">
             <p className="form-hint">
               Door openings and the highest and lowest temperature start counting again from now. The readings
-              themselves are kept, and the reset is recorded with your name and the time.
+              themselves are kept, and the reset is recorded with your login and the time.
             </p>
-            <label className="form-field">
-              <span>Your name</span>
-              <input
-                type="text"
-                value={name}
-                maxLength={100}
-                autoComplete="name"
-                required
-                onChange={(event) => setName(event.target.value)}
-              />
-            </label>
             <label className="form-field">
               <span>Reason (optional)</span>
               <textarea

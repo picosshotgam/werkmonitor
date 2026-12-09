@@ -46,6 +46,8 @@ public record IncidentRule(
             case "GREATER_THAN" -> Worse.HIGHER;
             case "LESS_THAN" -> Worse.LOWER;
             case "DEVIATES_FROM" -> Worse.FURTHER_FROM_ZERO;
+            // NO_DATA: the value is the time since the last reading; longer is worse.
+            case "NO_DATA" -> Worse.HIGHER;
             case "EQUALS", "NOT_EQUALS" -> Worse.MATCH;
             default -> throw new IllegalStateException("Unsupported incident comparison operator: " + operator);
         };
@@ -55,6 +57,10 @@ public record IncidentRule(
      * For EQUALS and NOT_EQUALS: whether this text is the alarm state. EQUALS alarms on the match
      * value (powerSource BATTERY), NOT_EQUALS on anything else (deviceFault other than NONE).
      */
+    public boolean isNoData() {
+        return "NO_DATA".equals(operator);
+    }
+
     public boolean isAlarmState(String value) {
         return "NOT_EQUALS".equals(operator) != matchValue.equals(value);
     }

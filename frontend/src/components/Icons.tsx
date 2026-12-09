@@ -87,3 +87,7 @@ export const SoundOnIcon = (props: IconProps) => (
 export const SoundOffIcon = (props: IconProps) => (
   <Svg {...props}><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M16 9.5l5 5" /><path d="M21 9.5l-5 5" /></Svg>
 )
+
+export const UsersIcon = (props: IconProps) => (
+  <Svg {...props}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7" /><path d="M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></Svg>
+)

@@ -1,6 +1,6 @@
 import type { Alert } from '../types/monitoring'
 import { formatLabel, formatValueWithUnit } from './formatters'
-import { DEVIATES_FROM, EQUALS, NOT_EQUALS, formatStateValue, isStateOperator, referenceLabel } from './metrics'
+import { DEVIATES_FROM, EQUALS, NO_DATA, NOT_EQUALS, formatStateValue, isStateOperator, referenceLabel } from './metrics'
 
 /**
  * Alarm states after ISA-18.2: an incident needs attention until it is both back to normal and
@@ -33,7 +33,7 @@ export function needsAcknowledgement(alert: Alert) {
 
 export function limitLabel(alert: Pick<Alert, 'operator'>) {
   if (alert.operator === DEVIATES_FROM) return 'limit ±'
-  return alert.operator === 'GREATER_THAN' ? 'limit' : 'minimum'
+  return alert.operator === 'GREATER_THAN' || alert.operator === NO_DATA ? 'limit' : 'minimum'
 }
 
 /**
@@ -52,6 +52,7 @@ export function alertValueText(
     // The code itself (e.g. PROBE_FAULT) is in the audit trail and the machine status.
     return value >= 1 ? `${formatLabel(alert.metricKey)} reported` : `${formatLabel(alert.metricKey)} cleared`
   }
+  if (alert.operator === NO_DATA) return `no reading for ${formatValueWithUnit(Math.round(value), alert.unit)}`
   if (alert.operator !== DEVIATES_FROM) return formatValueWithUnit(value, alert.unit)
   return `${value > 0 ? '+' : ''}${formatValueWithUnit(value, alert.unit)} from ${referenceLabel(alert.referenceMetricKey)}`
 }

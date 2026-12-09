@@ -1,5 +1,6 @@
 package com.werkmonitor.statistics.api;
 
+import java.security.Principal;
 import com.werkmonitor.statistics.application.StatisticsService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,8 +37,9 @@ public class StatisticsController {
     public EquipmentStatisticsResponse reset(
             @PathVariable("machineId") String machineId,
             @RequestParam(name = "metric") String metric,
-            @Valid @RequestBody StatisticsResetRequest request
+            @Valid @RequestBody StatisticsResetRequest request,
+            Principal user
     ) {
-        return statisticsService.reset(machineId, metric, request.resetBy(), request.comment());
+        return statisticsService.reset(machineId, metric, user.getName(), request.comment());
     }
 }

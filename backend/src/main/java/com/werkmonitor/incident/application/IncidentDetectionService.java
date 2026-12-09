@@ -1,5 +1,6 @@
 package com.werkmonitor.incident.application;
 
+import com.werkmonitor.maintenance.MaintenanceRepository;
 import com.werkmonitor.incident.persistence.IncidentRepository;
 import com.werkmonitor.incident.persistence.IncidentRule;
 import com.werkmonitor.measurement.api.MeasurementRequest.MetricValue;
@@ -29,9 +30,11 @@ public class IncidentDetectionService {
     static final Duration DATA_GAP = Duration.ofSeconds(60);
 
     private final IncidentRepository incidentRepository;
+    private final MaintenanceRepository maintenanceRepository;
 
-    public IncidentDetectionService(IncidentRepository incidentRepository) {
+    public IncidentDetectionService(IncidentRepository incidentRepository, MaintenanceRepository maintenanceRepository) {
         this.incidentRepository = incidentRepository;
+        this.maintenanceRepository = maintenanceRepository;
     }
 
     public void evaluate(
@@ -39,7 +42,13 @@ public class IncidentDetectionService {
             Instant measuredAt,
             Map<String, MetricValue> measurements
     ) {
+        boolean inMaintenance = maintenanceRepository.isRunning(machineId, Instant.now());
         for (IncidentRule rule : incidentRepository.findEnabledRulesByMachineIdForUpdate(machineId)) {
+            if (rule.isNoData()) {
+                // Checked on a timer by NoDataMonitor; a reading arriving means the data is back.
+                resolveNoData(rule);
+                continue;
+            }
             Double value = ruleValue(rule, measurements);
             if (value == null) {
                 continue;
@@ -64,6 +73,10 @@ public class IncidentDetectionService {
             Optional<UUID> activeIncidentId = incidentRepository.findActiveIncidentId(rule.id());
             if (activeIncidentId.isPresent()) {
                 evaluateActive(rule, activeIncidentId.orElseThrow(), value, applies, afterGap, measuredAt);
+            } else if (inMaintenance) {
+                // Maintenance mode: no new alarm, and no alarm delay running. When it ends, the full
+                // alarm delay starts again from the next reading out of range.
+                incidentRepository.updateRuleState(rule.id(), measuredAt, null, null, null);
             } else {
                 evaluateNormal(rule, value, applies, afterGap, measuredAt, stateText(rule, measurements));
             }
@@ -90,6 +103,14 @@ public class IncidentDetectionService {
         Double reference = number(measurements.get(rule.referenceMetricKey()), rule.unit());
         // Rounded so that 38.56 - 36.8 is stored as 1.76, not 1.7600000000000051.
         return reference == null ? null : Math.round((value - reference) * 1e6) / 1e6;
+    }
+
+    private void resolveNoData(IncidentRule rule) {
+        incidentRepository.findActiveIncidentId(rule.id()).ifPresent(incidentId -> {
+            Instant now = Instant.now();
+            incidentRepository.resolveIncidentKeepingValue(incidentId, now);
+            incidentRepository.insertEvent(incidentId, "RESOLVED", now, SYSTEM_ACTOR, null, "Readings are arriving again.");
+        });
     }
 
     private static Double number(MetricValue metric, String unit) {

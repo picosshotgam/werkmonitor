@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { EquipmentStatistics } from '../types/monitoring'
+import { actionError, postAction } from '../utils/api'
 
 const REFRESH_INTERVAL_MS = 10_000
 
@@ -8,8 +9,8 @@ function statisticsUrl(machineId: string, metricKey: string, suffix = '') {
 }
 
 async function readStatistics(response: Response): Promise<EquipmentStatistics> {
-  if (response.status === 400) throw new Error('Enter your name (up to 100 characters) and a comment of up to 500.')
-  if (!response.ok) throw new Error(`WerkMonitor API returned HTTP ${response.status}.`)
+  if (response.status === 400) throw new Error('The comment can be up to 500 characters.')
+  if (!response.ok) throw new Error(await actionError(response, `WerkMonitor API returned HTTP ${response.status}.`))
   return response.json() as Promise<EquipmentStatistics>
 }
 
@@ -17,7 +18,7 @@ type Loaded = { key: string; statistics: EquipmentStatistics | null; error: stri
 
 /**
  * Door and temperature counters of one machine, refreshed every few seconds. `reset` starts a new
- * counting period; it is recorded with the name and comment and cannot be undone.
+ * counting period; it is recorded with the logged-in person and the comment and cannot be undone.
  */
 export function useStatistics(machineId: string, metricKey: string | null) {
   const key = metricKey ? `${machineId}|${metricKey}` : ''
@@ -51,13 +52,9 @@ export function useStatistics(machineId: string, metricKey: string | null) {
     }
   }, [key, machineId, metricKey, version])
 
-  const reset = useCallback(async (resetBy: string, comment: string) => {
+  const reset = useCallback(async (comment: string) => {
     if (!metricKey) return
-    const response = await fetch(statisticsUrl(machineId, metricKey, '/reset'), {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ resetBy, comment }),
-    })
+    const response = await postAction(statisticsUrl(machineId, metricKey, '/reset'), { comment })
     const statistics = await readStatistics(response)
     setLoaded({ key, statistics, error: null })
     setVersion((value) => value + 1)

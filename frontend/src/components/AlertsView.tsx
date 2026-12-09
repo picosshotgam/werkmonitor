@@ -130,9 +130,6 @@ export default function AlertsView({
         setExpandedId(null)
         onPageChange(next)
       }} />
-      <p className="panel-footnote">
-        Thresholds and delays are demo values, not approved hospital alarm limits.
-      </p>
     </section>
   )
 }

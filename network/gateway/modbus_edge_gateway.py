@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
@@ -12,6 +13,10 @@ from urllib.request import Request, urlopen
 
 from pymodbus.client import ModbusTcpClient
 from pymodbus.exceptions import ModbusException
+
+# Gateways are not people and cannot log in: they send the backend's device API key.
+# Set WERKMONITOR_API_KEY outside local development (backend: INTAKE_API_KEY).
+API_KEY = os.environ.get("WERKMONITOR_API_KEY", "local-dev-only-intake-key")
 
 
 def parse_args() -> argparse.Namespace:
@@ -67,7 +72,7 @@ def post_measurement(
     request = Request(
         endpoint,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "X-Api-Key": API_KEY},
         method="POST",
     )
     with urlopen(request, timeout=5) as response:

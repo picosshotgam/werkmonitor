@@ -9,6 +9,12 @@ import type {
   StreamState,
 } from '../types/monitoring'
 import { isMoreRecentReading, mergeReading } from '../utils/metrics'
+import { actionError, postAction } from '../utils/api'
+
+/** A 401 (session ended) also sends the user back to the login page, via actionError. */
+function readError(response: Response) {
+  return actionError(response, `WerkMonitor API returned HTTP ${response.status}.`)
+}
 
 /** Readings kept per machine for the chart, sparklines and CSV export (API maximum is 200). */
 export const READING_LIMIT = 120
@@ -45,7 +51,7 @@ const NO_DETAILS: Record<string, MachineDetail> = {}
 
 async function fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
   const response = await fetch(url, { headers: { Accept: 'application/json' }, signal })
-  if (!response.ok) throw new Error(`WerkMonitor API returned HTTP ${response.status}.`)
+  if (!response.ok) throw new Error(await readError(response))
   return response.json()
 }
 
@@ -59,7 +65,7 @@ async function fetchList<T>(url: string, signal?: AbortSignal): Promise<T[]> {
 async function fetchAlertPage(status: string, page: number, pageSize: number, signal: AbortSignal): Promise<AlertPage> {
   const url = `/api/v1/incidents?status=${status}&limit=${pageSize}&offset=${page * pageSize}`
   const response = await fetch(url, { headers: { Accept: 'application/json' }, signal })
-  if (!response.ok) throw new Error(`WerkMonitor API returned HTTP ${response.status}.`)
+  if (!response.ok) throw new Error(await readError(response))
   const items: unknown = await response.json()
   if (!Array.isArray(items)) throw new Error('The WerkMonitor API returned an unexpected response.')
   const total = Number(response.headers.get('X-Total-Count') ?? items.length)
@@ -76,15 +82,12 @@ export function fetchIncidentEvents(incidentId: string, signal?: AbortSignal) {
   return fetchList<IncidentEvent>(`/api/v1/incidents/${encodeURIComponent(incidentId)}/events`, signal)
 }
 
-async function postAcknowledgement(incidentId: string, acknowledgedBy: string, comment: string) {
-  const response = await fetch(`/api/v1/incidents/${encodeURIComponent(incidentId)}/acknowledge`, {
-    method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ acknowledgedBy, comment }),
-  })
+/** Who acknowledges is taken from the login session by the backend. */
+async function postAcknowledgement(incidentId: string, comment: string) {
+  const response = await postAction(`/api/v1/incidents/${encodeURIComponent(incidentId)}/acknowledge`, { comment })
   if (response.status === 409) throw new Error('Someone else has already acknowledged this alert.')
-  if (response.status === 400) throw new Error('Enter your name and a comment (up to 500 characters).')
-  if (!response.ok) throw new Error(`WerkMonitor API returned HTTP ${response.status}.`)
+  if (response.status === 400) throw new Error('Enter a comment (up to 500 characters).')
+  if (!response.ok) throw new Error(await actionError(response, `WerkMonitor API returned HTTP ${response.status}.`))
 }
 
 function isAbort(error: unknown) {
@@ -274,10 +277,14 @@ export function useMonitoring(includeAlertHistory: boolean) {
       }
     }
 
+    // A machine's alerts changed without a reading, e.g. a no-data alarm opened.
+    const onAlertsChanged = () => setAlertSequence((sequence) => sequence + 1)
+
     const connect = () => {
       if (disposed) return
       source = new EventSource(STREAM_URL)
       source.addEventListener('measurement', onMeasurement)
+      source.addEventListener('alerts', onAlertsChanged)
       source.onopen = () => {
         setStreamState('connected')
         retryDelay = FIRST_RETRY_DELAY_MS
@@ -291,6 +298,7 @@ export function useMonitoring(includeAlertHistory: boolean) {
         setStreamState('reconnecting')
         if (source?.readyState === EventSource.CLOSED) {
           source.removeEventListener('measurement', onMeasurement)
+          source.removeEventListener('alerts', onAlertsChanged)
           source.close()
           retryTimer = window.setTimeout(connect, retryDelay)
           retryDelay = Math.min(retryDelay * 2, MAX_RETRY_DELAY_MS)
@@ -303,15 +311,16 @@ export function useMonitoring(includeAlertHistory: boolean) {
       disposed = true
       window.clearTimeout(retryTimer)
       source?.removeEventListener('measurement', onMeasurement)
+      source?.removeEventListener('alerts', onAlertsChanged)
       source?.close()
     }
   }, [handleMeasurement])
 
   const refresh = useCallback(() => setResyncSequence((sequence) => sequence + 1), [])
 
-  const acknowledgeAlert = useCallback(async (incidentId: string, acknowledgedBy: string, comment: string) => {
+  const acknowledgeAlert = useCallback(async (incidentId: string, comment: string) => {
     try {
-      await postAcknowledgement(incidentId, acknowledgedBy, comment)
+      await postAcknowledgement(incidentId, comment)
     } finally {
       // Reload either way: a conflict means the list on screen is out of date.
       setAlertSequence((sequence) => sequence + 1)
@@ -335,5 +344,7 @@ export function useMonitoring(includeAlertHistory: boolean) {
     alertError,
     refresh,
     acknowledgeAlert,
+    /** Counts up whenever alerts or maintenance changed on the server. */
+    changeSequence: alertSequence,
   }
 }
