@@ -148,6 +148,7 @@ public class IncidentQueryService {
                 rule.clearDelaySeconds(),
                 rule.deadband(),
                 rule.conditionMetricKey(),
+                rule.conditionOperator(),
                 rule.conditionValue()
         );
     }

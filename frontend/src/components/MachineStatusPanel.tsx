@@ -81,7 +81,6 @@ export default function MachineStatusPanel({ machine, latestReading, rules, aler
               ))}
             </ul>
           )}
-          <p className="status-rules-note">Not approved hospital alarm limits.</p>
         </div>
       </div>
     </section>

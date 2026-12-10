@@ -15,12 +15,15 @@ const METRIC_ORDER = [
   ...PRIMARY_TEMPERATURE_KEYS,
   'skinTemperature',
   'relativeHumidity',
+  'oxygenConcentration',
   'heaterOutputPercent',
   'backupBatteryLevel',
   'ambientTemperature',
   'controlMode',
   'setpointTemperature',
   'humiditySetpoint',
+  'oxygenSetpoint',
+  'humidifierStatus',
   'doorStatus',
   'doorOpen',
   'accessDoorOpen',
@@ -31,9 +34,12 @@ const METRIC_ORDER = [
 
 export const SETPOINT_KEY = 'setpointTemperature'
 /** Set values the machine reports; shown as context, not as readings with their own card. */
-const SETPOINT_KEYS = [SETPOINT_KEY, 'humiditySetpoint']
+const SETPOINT_KEYS = [SETPOINT_KEY, 'humiditySetpoint', 'oxygenSetpoint']
 /** The setpoint shown on a reading's card; the main temperature uses SETPOINT_KEY. */
-const SETPOINT_FOR: Record<string, string> = { relativeHumidity: 'humiditySetpoint' }
+const SETPOINT_FOR: Record<string, string> = {
+  relativeHumidity: 'humiditySetpoint',
+  oxygenConcentration: 'oxygenSetpoint',
+}
 
 export function isSetpointKey(key: string) {
   return SETPOINT_KEYS.includes(key)
@@ -103,14 +109,18 @@ export function rulesForMetric(rules: IncidentRule[], metricKey: string) {
 export function ruleApplies(rule: IncidentRule, measurements: Record<string, Metric> | undefined) {
   if (!rule.conditionMetricKey) return true
   const value = measurements?.[rule.conditionMetricKey]?.value
-  return value !== undefined && String(value) === rule.conditionValue
+  if (value === undefined) return false
+  if (!rule.conditionOperator || rule.conditionOperator === EQUALS) return String(value) === rule.conditionValue
+  if (typeof value !== 'number') return false
+  const limit = Number(rule.conditionValue)
+  return rule.conditionOperator === 'LESS_THAN' ? value < limit : value >= limit
 }
 
-/** The value the rule checks: the metric, or for DEVIATES_FROM the metric minus its reference. */
+/** The value the rule checks: the metric, or the metric minus its reference (e.g. the setpoint). */
 export function ruleValue(rule: IncidentRule, measurements: Record<string, Metric> | undefined) {
   const value = numericValue(measurements?.[rule.metricKey])
-  if (value === null || rule.operator !== DEVIATES_FROM) return value
-  const reference = numericValue(rule.referenceMetricKey ? measurements?.[rule.referenceMetricKey] : undefined)
+  if (value === null || !rule.referenceMetricKey) return value
+  const reference = numericValue(measurements?.[rule.referenceMetricKey])
   return reference === null ? null : value - reference
 }
 
@@ -137,8 +147,10 @@ export function alarmBounds(rules: IncidentRule[], metricKey: string, measuremen
   const addHigh = (value: number) => { high = high === undefined ? value : Math.min(high, value) }
   for (const rule of rulesForMetric(rules, metricKey)) {
     if (!ruleApplies(rule, measurements)) continue
-    if (rule.operator === 'GREATER_THAN') addHigh(rule.thresholdValue)
-    else if (rule.operator === 'LESS_THAN') addLow(rule.thresholdValue)
+    const base = rule.referenceMetricKey ? numericValue(measurements?.[rule.referenceMetricKey]) : 0
+    if (base === null) continue
+    if (rule.operator === 'GREATER_THAN') addHigh(base + rule.thresholdValue)
+    else if (rule.operator === 'LESS_THAN') addLow(base + rule.thresholdValue)
     else if (rule.operator === DEVIATES_FROM && rule.referenceMetricKey) {
       const reference = numericValue(measurements?.[rule.referenceMetricKey])
       if (reference === null) continue
@@ -165,6 +177,10 @@ export function ruleLimitText(
   if (rule.operator === NO_DATA) return `no reading for more than ${formatValueWithUnit(rule.thresholdValue, rule.unit)}`
   const limit = formatValueWithUnit(rule.thresholdValue, rule.unit)
   if (rule.operator === DEVIATES_FROM) return `± ${limit} from ${referenceLabel(rule.referenceMetricKey)}`
+  if (rule.referenceMetricKey) {
+    const distance = formatValueWithUnit(Math.abs(rule.thresholdValue), rule.unit)
+    return `${rule.operator === 'GREATER_THAN' ? `> ${distance} above` : `> ${distance} below`} ${referenceLabel(rule.referenceMetricKey)}`
+  }
   return `${rule.operator === 'GREATER_THAN' ? '>' : '<'} ${limit}`
 }
 
@@ -176,6 +192,8 @@ export function referenceLabel(metricKey: string | null | undefined) {
 /** "air mode only" for a rule limited to controlMode = AIR; empty when it always applies. */
 export function ruleConditionText(rule: IncidentRule) {
   if (!rule.conditionMetricKey || !rule.conditionValue) return ''
+  if (rule.conditionOperator === 'LESS_THAN') return `only when ${referenceLabel(rule.conditionMetricKey)} is below ${rule.conditionValue}`
+  if (rule.conditionOperator === 'AT_LEAST') return `only when ${referenceLabel(rule.conditionMetricKey)} is ${rule.conditionValue} or more`
   if (rule.conditionMetricKey === CONTROL_MODE_KEY) return `${formatLabel(rule.conditionValue).toLowerCase()} mode only`
   return `only when ${formatLabel(rule.conditionMetricKey).toLowerCase()} is ${formatLabel(rule.conditionValue)}`
 }

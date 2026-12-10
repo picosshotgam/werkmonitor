@@ -96,14 +96,20 @@ function describeRule(rule: IncidentRule) {
   if (rule.operator === DEVIATES_FROM) {
     return `more than ${formatValueWithUnit(rule.thresholdValue, rule.unit)} from ${referenceLabel(rule.referenceMetricKey)}`
   }
+  if (rule.referenceMetricKey) {
+    const distance = formatValueWithUnit(Math.abs(rule.thresholdValue), rule.unit)
+    return `more than ${distance} ${rule.operator === 'GREATER_THAN' ? 'above' : 'below'} ${referenceLabel(rule.referenceMetricKey)}`
+  }
   return `${rule.operator === 'GREATER_THAN' ? 'above' : 'below'} ${formatValueWithUnit(rule.thresholdValue, rule.unit)}`
 }
 
 function describeLimits(rules: IncidentRule[], measurements: Record<string, Metric>) {
   const active = rules.filter((rule) => ruleApplies(rule, measurements))
   if (active.length === 0) {
-    return rules.length ? `Alarm in ${rules.map(ruleConditionText).filter(Boolean).join(', ')}` : 'No alarm limit configured'
+    return rules.length ? `Alarm in ${[...new Set(rules.map(ruleConditionText).filter(Boolean))].join(', ')}` : 'No alarm limit configured'
   }
+  // Limits relative to the setpoint (e.g. +1.5 / -3.0): list each one.
+  if (active.some((rule) => rule.referenceMetricKey)) return `Alarm ${active.map(describeRule).join(' or ')}`
   const deviation = active.find((rule) => rule.operator === DEVIATES_FROM)
   const low = active.find((rule) => rule.operator === 'LESS_THAN')
   const high = active.find((rule) => rule.operator === 'GREATER_THAN')

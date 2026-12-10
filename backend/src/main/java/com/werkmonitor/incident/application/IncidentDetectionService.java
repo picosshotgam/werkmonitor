@@ -132,7 +132,17 @@ public class IncidentDetectionService {
         if (metric == null || metric.value() == null) {
             return null;
         }
-        return rule.conditionValue().equals(String.valueOf(metric.value()));
+        if ("EQUALS".equals(rule.conditionOperator())) {
+            return rule.conditionValue().equals(String.valueOf(metric.value()));
+        }
+        // Numeric condition, e.g. setpointTemperature below 37 / at least 37.
+        if (!(metric.value() instanceof Number number)) {
+            return null;
+        }
+        double limit = Double.parseDouble(rule.conditionValue());
+        return "LESS_THAN".equals(rule.conditionOperator())
+                ? number.doubleValue() < limit
+                : number.doubleValue() >= limit;
     }
 
     /** No incident is open: start, continue or cancel the alarm delay. */

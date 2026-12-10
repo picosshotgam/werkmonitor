@@ -11,11 +11,14 @@ import java.util.UUID;
  * @param deadband           how far back inside the limit the value must go to count as back in range
  * @param pendingBreachSince first reading outside the limit while the alarm delay runs, or null
  * @param pendingClearSince  first reading back in range while the clear delay runs, or null
- * @param referenceMetricKey for DEVIATES_FROM: the metric compared with, e.g. setpointTemperature;
- *                           the rule then checks value minus reference against ± thresholdValue
+ * @param referenceMetricKey the metric compared with, e.g. setpointTemperature, or null: the rule
+ *                           then checks value minus reference (DEVIATES_FROM: against ± threshold;
+ *                           GREATER_THAN / LESS_THAN: e.g. more than +1.5 or less than -3.0)
  * @param matchValue         for EQUALS: the value that triggers, e.g. BATTERY; the alarm delay then
  *                           means "in this state for longer than" (e.g. door OPEN for 60 s)
- * @param conditionMetricKey the rule applies only while this metric equals conditionValue, or null
+ * @param conditionMetricKey the rule applies only while this metric meets the condition, or null
+ * @param conditionOperator  EQUALS (text, e.g. controlMode = AIR), LESS_THAN or AT_LEAST (number,
+ *                           e.g. setpointTemperature below 37)
  */
 public record IncidentRule(
         UUID id,
@@ -36,6 +39,7 @@ public record IncidentRule(
         Double pendingBreachValue,
         Instant pendingClearSince,
         String conditionMetricKey,
+        String conditionOperator,
         String conditionValue
 ) {
     /** Which way a value is worse, for an incident's worst ("peak") value. */

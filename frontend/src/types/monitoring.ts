@@ -35,7 +35,8 @@ export type IncidentRule = {
   name: string
   metricKey: string
   /**
-   * GREATER_THAN, LESS_THAN, DEVIATES_FROM (value minus `referenceMetricKey`, outside ± threshold)
+   * GREATER_THAN, LESS_THAN, DEVIATES_FROM (value minus `referenceMetricKey`, outside ± threshold).
+   * With a `referenceMetricKey`, GREATER_THAN / LESS_THAN compare value minus reference (e.g. > +1.5, < -3.0)
    * or EQUALS (the metric has `matchValue`, e.g. powerSource BATTERY, for longer than the alarm delay).
    */
   operator: string
@@ -44,8 +45,10 @@ export type IncidentRule = {
   thresholdValue: number
   unit?: string | null
   severity: string
-  /** The rule applies only while this metric equals `conditionValue`, e.g. controlMode = AIR. */
+  /** The rule applies only while this metric meets the condition, e.g. controlMode = AIR. */
   conditionMetricKey?: string | null
+  /** EQUALS (text), LESS_THAN or AT_LEAST (number, e.g. setpoint below 37). */
+  conditionOperator?: string | null
   conditionValue?: string | null
   /** Seconds the value must stay outside the limit before an incident opens. */
   alarmDelaySeconds: number

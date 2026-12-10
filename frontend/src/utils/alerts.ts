@@ -31,8 +31,9 @@ export function needsAcknowledgement(alert: Alert) {
   return !alert.acknowledgedAt
 }
 
-export function limitLabel(alert: Pick<Alert, 'operator'>) {
+export function limitLabel(alert: Pick<Alert, 'operator' | 'referenceMetricKey'>) {
   if (alert.operator === DEVIATES_FROM) return 'limit ±'
+  if (alert.referenceMetricKey) return 'limit'
   return alert.operator === 'GREATER_THAN' || alert.operator === NO_DATA ? 'limit' : 'minimum'
 }
 
@@ -53,7 +54,7 @@ export function alertValueText(
     return value >= 1 ? `${formatLabel(alert.metricKey)} reported` : `${formatLabel(alert.metricKey)} cleared`
   }
   if (alert.operator === NO_DATA) return `no reading for ${formatValueWithUnit(Math.round(value), alert.unit)}`
-  if (alert.operator !== DEVIATES_FROM) return formatValueWithUnit(value, alert.unit)
+  if (!alert.referenceMetricKey) return formatValueWithUnit(value, alert.unit)
   return `${value > 0 ? '+' : ''}${formatValueWithUnit(value, alert.unit)} from ${referenceLabel(alert.referenceMetricKey)}`
 }
 

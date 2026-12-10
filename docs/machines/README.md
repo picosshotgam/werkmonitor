@@ -109,17 +109,18 @@ It keeps premature or sick newborns warm. A small baby loses heat very quickly a
 
 | Signal | Why it matters | Example values | Simulated today |
 |---|---|---|---|
-| **Air temperature** | The baby's environment | Alarm when it differs from the setpoint by a few °C; the standard defines the details | ✅ `airTemperature`; demo alarm at ± 1.0 °C from the setpoint in air mode, plus a fixed 38 °C overtemperature alarm |
+| **Air temperature** | The baby's environment | GE Giraffe OmniBed manual: more than 1.5 °C over / 3.0 °C under the set air temperature; > 38 °C (set < 37 °C) or > 40 °C (set > 37 °C) | ✅ `airTemperature`; these limits (migration `V23`) |
 | Set temperature and control mode (air / skin) | Alarm limits should follow the setpoint, not be fixed values | e.g. 36.8 °C | ✅ `setpointTemperature`, `controlMode` (`AIR` / `SKIN`) |
-| Relative humidity and its setpoint | Very premature babies lose water through their skin | Guidelines: about 60–85 % in the first week, then lower | ✅ `relativeHumidity`, `humiditySetpoint` (70 %RH demo); demo alarm *Humidity off setpoint* at ± 10 %RH (migration `V21`); simulator scenario `humidity-drop` |
+| Relative humidity and its setpoint | Very premature babies lose water through their skin | Guidelines: about 60–85 % in the first week, then lower | ✅ `relativeHumidity`, `humiditySetpoint` (70 %RH, demo). No humidity alarm: the incubator controls humidity itself and alarms on the humidifier (row below) |
 | Heater output % | Constantly at 100 % means the incubator cannot keep up (open port, cold room, fault) | — | ✅ `heaterOutputPercent` |
-| Access ports / front panel open | Explains temperature drops and avoids false alarms | — | ✅ `accessDoorOpen`; demo alarm *Access door open too long* after 60 s (migration `V11`) |
-| Fan / airflow fault | Without airflow, heat spreads unevenly; this is a serious device alarm | — | ✅ `deviceFault` (demo codes); critical alarm *Device fault* (migration `V13`); `FAN_FAULT` in the simulator |
-| Oxygen concentration | Only if an O₂ module is fitted | as prescribed | ❌ |
-| Mains power / power-failure alarm battery | The battery powers the alarm, not the heater | Alarm on power loss | ✅ `powerSource`, `backupBatteryLevel`; critical alarm *Mains power lost* after 5 s on battery |
+| Access ports / front panel open | Explains temperature drops and avoids false alarms | — | ✅ `accessDoorOpen`, shown live; no alarm (the manual has none; switched off in `V23`) |
+| Fan / airflow fault | Without airflow, heat spreads unevenly; this is a serious device alarm | *Fan Failure*, high priority, at once (GE manual) | ✅ `deviceFault`; critical alarm *Device fault* at once (`V13`, delay 0 since `V23`); `FAN_FAULT` in the simulator |
+| Air probe failure / disconnected | Without the air probe the incubator cannot control the heat | *Air Probe Failure* / *Air Probe Disconnect*, high priority, heater off (GE manual) | ✅ `deviceFault` codes `AIR_PROBE_FAILURE`, `AIR_PROBE_DISCONNECTED`; the critical *Device fault* alarm, at once. Scenario `air-probe-failure` |
+| Oxygen concentration and its setpoint | Only if an O₂ module is fitted; the doctor prescribes the setpoint | Dräger Isolette 8000 plus / C2000: alarm more than ± 3 % from the oxygen setpoint (8000 plus: adjustable 3–5 %) | ✅ `oxygenConcentration`, `oxygenSetpoint` (30 %, example only); warning *Oxygen off setpoint* at once (`V24`). Scenario `oxygen-drop` |
+| Mains power / power-failure alarm battery | The battery powers the alarm, not the heater | *Power Failure*, high priority, at once (GE manual); no battery-level alarm in the manual | ✅ `powerSource`, `backupBatteryLevel`; critical alarm *Mains power lost* at once (`V23`); battery-low alarm switched off for the incubator |
 | Room temperature | Affects how hard the heater must work | — | ✅ `ambientTemperature` |
-| Water reservoir level | An empty reservoir means humidity drops | — | ❌ |
-| Skin temperature (skin-probe) | In skin mode the incubator controls on this value, so it decides the alarm | Alarm when it differs from the skin setpoint; the standard and the manufacturer define how far | ✅ `skinTemperature`, **synthetic only** (see the note below) |
+| Humidifier status (water reservoir) | An empty reservoir means humidity drops | *Add Water*, *Check Water Reservoir*, *Humidity Probe Failure*, *Humidifier Failure* (GE Giraffe OmniBed manual) | ✅ `humidifierStatus`; alarms from the manual (migration `V22`, replaces the demo humidity alarm of `V21`); simulator scenario `humidifier-empty` |
+| Skin temperature (skin-probe) | In skin mode the incubator controls on this value, so it decides the alarm | GE manual: *Baby Hot / Baby Cold* at 1.0 °C over / under the skin set temperature (adjustable to 0.5 °C) | ✅ `skinTemperature`, **synthetic only** (see the note below); these limits (`V23`) |
 | *Weight and other patient data* | *Patient measurements* | — | ⛔ deliberately **not** collected (patient data) |
 
 > **Note on skin temperature.** It is measured on the baby, so in a real hospital it is patient data, and alarming on it is a clinical function. The demo only simulates it. Before collecting a real skin probe value, the hospital needs a data-protection review (health data under the GDPR) and a check of whether this makes the software a medical device under the EU MDR.
@@ -130,7 +131,7 @@ It keeps premature or sick newborns warm. A small baby loses heat very quickly a
 
 **Mostly yes.** For each machine, the simulators send the value that matters most (the storage or air temperature), the setpoint, door and power state, the backup battery, and the room temperature. These are the signals real monitoring systems collect for these machines. What needs improving, most important first:
 
-1. ~~**The incubator's alarm limits should follow its setpoint.**~~ *Done (migration `V10`):* a new rule type, *deviation from setpoint*, alarms when the air temperature is more than 1.0 °C from the setpoint in air mode, or the skin temperature more than 0.5 °C in skin mode. A rule can be limited to one control mode, so only the right one applies. The fixed low limit (35.5 °C) is retired; the fixed 38 °C overtemperature alarm stays. The dashboard draws the limits as setpoint ± deviation. Real incubator alarm limits are set by IEC 60601-2-19 and the manufacturer; the demo values are tighter so that the simulator's short excursions trigger them.
+1. ~~**The incubator's alarm limits should follow its setpoint.**~~ *Done; since migration `V23` with the real limits of the GE Giraffe OmniBed manual (+1.5 / −3.0 °C air, ± 1.0 °C skin, > 38 / > 40 °C), see the alarm table below. History (`V10`):* a new rule type, *deviation from setpoint*, alarms when the air temperature is more than 1.0 °C from the setpoint in air mode, or the skin temperature more than 0.5 °C in skin mode. A rule can be limited to one control mode, so only the right one applies. The fixed low limit (35.5 °C) is retired; the fixed 38 °C overtemperature alarm stays. The dashboard draws the limits as setpoint ± deviation. Real incubator alarm limits are set by IEC 60601-2-19 and the manufacturer; the demo values are tighter so that the simulator's short excursions trigger them.
 2. ~~**Alarm delays.**~~ *Done:* rules now have an alarm delay, a clear delay and a dead band, and alerts must be acknowledged (see [How alerts work](#how-alerts-work)). The demo delays are seconds because the simulators compress time; real ones are minutes.
 3. ~~**Door-open duration.**~~ *Done:* the dashboard shows a live "Door open 0:42" timer for every machine, and all three machines have a door alarm (demo limit 60 s; real limits are 1–3 minutes): the freezer on its own door timer (`V9`), the fridge and the incubator on the door staying open longer than the alarm delay (`V11`).
 4. ~~**The machines' own alarm and fault codes.**~~ *Done (migration `V13`):* every machine reports `deviceFault` (`NONE`, or a code such as `PROBE_FAULT`), and any code other than `NONE` opens a critical *Device fault* alarm after 5 s. This matters because a broken probe can still show a normal temperature. The codes are demo codes; a real installation maps each manufacturer's own codes (read through a dry contact or the device interface).
@@ -181,12 +182,12 @@ Demo delay settings (migration `V7`). The simulators compress time, so these are
 |---|---|---|---|---|
 | Fridge temperature (2.5 / 5.5 °C) | 10 s | 10 s | 0.2 °C | 10–15 min |
 | Freezer temperature (−90 / −70 °C) | 10 s | 10 s | 1.0 °C | 15 min |
-| Incubator air temperature off setpoint (± 1.0 °C, air mode) and > 38 °C | 10 s | 10 s | 0.2 °C | a few minutes |
-| Incubator skin temperature off setpoint (± 0.5 °C, skin mode) | 10 s | 10 s | 0.1 °C | a few minutes |
-| Incubator humidity off setpoint (± 10 %RH, `V21`) | 10 s | 10 s | 2 %RH | no free source; set by hospital/manufacturer |
+| Incubator air temperature: more than 1.5 °C above / 3.0 °C below the setpoint (air mode, warning); > 38 °C when setpoint < 37 °C, > 40 °C when setpoint ≥ 37 °C (critical), `V23` | 0 s | 10 s | 0.2 °C | at once (GE Giraffe OmniBed manual) |
+| Incubator skin temperature: more than 1.0 °C above / below the setpoint (skin mode, warning), `V23` | 0 s | 10 s | 0.1 °C | at once (GE Giraffe OmniBed manual) |
+| Incubator humidifier: Add water / Check water reservoir (warning), Humidity probe failure / Humidifier failure (critical), `V22` | 0 s | 0 s | — | shown when detected (GE Giraffe OmniBed manual) |
 | Backup battery (< 30 %) | 5 s | 10 s | 5 % | immediate to a few minutes |
 | Freezer door open too long (> 60 s, migration `V9`) | 0 s | 0 s | — | 1–3 min open |
-| Fridge and incubator door open too long (open for 60 s, migration `V11`) | 60 s | 0 s | — | 1–3 min open |
+| Fridge door open too long (open for 60 s, migration `V11`); switched off for the incubator in `V23` (the manual has no door alarm; an open door shows as low air temperature) | 60 s | 0 s | — | 1–3 min open |
 | Mains power lost (on battery, all machines, critical, `V11`) | 5 s | 10 s | — | immediate to 1 min |
 | Device fault (fault code other than `NONE`, all machines, critical, `V13`) | 5 s | 10 s | — | immediate |
 
@@ -243,7 +244,7 @@ Sources: [docs/sources.md](../sources.md).
    .\.venv\Scripts\python.exe simulator\rest_equipment_simulator.py --scenario power-failure
    ```
 
-   Other scenarios: `warm-excursion` (fridge only) and `temperature-excursion` (freezer and incubator).
+   Other scenarios: `warm-excursion` (fridge only) and `temperature-excursion` (freezer and incubator); incubator only: `humidifier-empty`, `air-probe-failure`, `oxygen-drop`.
 3. Watch the Overview page, or call `GET /api/v1/incidents?status=ALL&limit=50`.
 4. To go back to normal, restart the simulators without `--scenario`.
 

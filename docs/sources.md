@@ -51,13 +51,42 @@ the demo value is marked as such: a hospital sets it in its own risk assessment.
 | Roles and permissions | Least privilege; deny by default; validate permissions on every request; never rely on client-side checks | [OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) |
 | German hospital IT security | Roles and access rights are part of the hospital security standard (B3S) | [DKG – B3S Krankenhaus V1.3.1 (2026)](https://www.dkgev.de/fileadmin/Mediapool/2_Themen/2.1_Digitalisierung_Daten/2.1.4._IT-Sicherheit_und_technischer_Datenschutz/2.1.4.1._IT-Sicherheit_im_Krankenhaus/B3S_V1.3.1_Reinfassung._2026-01-14.pdf) |
 
+## Incubator alarm limits (real device)
+
+GE/Ohmeda **Giraffe OmniBed Operator's Manual**, doc. 6600-0342-011 (2001), pages 1-11 to 1-16 and alarm table p. 1-16 (20 of the PDF). Copy: [1usedmedicalequipment.com PDF](https://www.1usedmedicalequipment.com/wp-content/uploads/2019/02/GE-Ohmeda-Giraffe-Infant-Incubator-Operator-Manual.pdf). One manufacturer, older model; other incubators may differ.
+
+| Alarm | Limit in the manual | Mode |
+|---|---|---|
+| High Air Temp | more than 1.5 °C over the air set temperature | air mode, canopy closed |
+| Low Air Temp | more than 3.0 °C under the air set temperature; suspended 60 min after power on, 30 min after closing the canopy, 15 min after raising the setpoint | air mode, canopy closed |
+| Baby Hot / Baby Cold | 1.0 °C over / under the skin set temperature (adjustable to 0.5 °C) | baby (skin) mode |
+| Air Temp >38 °C | > 38 °C when the set temperature is below 37 °C; heater off, not self-resetting | all modes |
+| Air Temp >40 °C | > 40 °C when the set temperature is above 37 °C | all modes |
+| Humidifier | "Add Water" (reservoir low), probe failure, humidifier failure; no humidity deviation alarm listed | — |
+| Power Failure / Fan Failure | at once, high priority | all modes |
+| Air Probe Failure / Air Probe Disconnect | at once, high priority, heater off (p. 1-13) | canopy closed |
+
+Settings and performance from the same manual (pp. 1-2, A-1, A-2): air set temperature 20–37 °C (37–39 °C only with the >37 °C button); skin (baby) set temperature 35–37 °C (37–37.5 °C with the button); humidity setting 30–95 %RH in 5 % steps; operating room temperature 20–30 °C; control accuracy ± 1.0 °C; variability ± 0.5 °C; warm-up < 50 min.
+
+Used in migrations `V22` (humidifier) and `V23` (temperature, power, fan). **Not modelled yet:** the 60 / 30 / 15 min pause of *Low Air Temp* after power-on, closing the canopy or raising the setpoint, and the escalation of Baby Hot/Cold to high priority after 5 min at more than 2 °C. The manual has no door-open and no battery-level alarm, so ours are switched off for the incubator.
+
+## Incubator oxygen
+
+The GE Giraffe OmniBed has no oxygen control of its own (manual p. 3-7: free-flow oxygen only with an external servo-controlled system), so the oxygen limit comes from Dräger:
+
+- Dräger, *Instructions for use Isolette 8000 plus* (MU25944): oxygen alarm limit default ± 3 % from the set point, adjustable 3–5 %; separate alarms above and below the set point. https://www.draeger.com/Content/Documents/Content/isolette-8000-plus-sw-5n-ifu-mu25944-en.pdf
+- Dräger Air-Shields, *Isolette C2000 user manual*: "Low Oxygen%" / "High Oxygen%" when the oxygen leaves the ± 3 % limit.
+- Older Dräger Incubator 8000 IC: ± 5 vol.% (not used).
+
+The wording above was taken from search-result excerpts of these manuals; the PDFs could not be read in full here (download blocked), so page numbers are missing. Not found: the alarm priority and any alarm delay. Used in migration `V24`: ± 3 %, WARNING, no delay. The 30 % setpoint in the simulator is an example only; room air is about 21 %.
+
 ## Incubator humidity
 
 | Topic | What we took from it | Source |
 |---|---|---|
 | Humidity is prescribed for very premature babies | Practice ranges from about 60 to 85 % in the first week, then lower; above 75 % after 14 days may slow skin maturation | [RCH – Environmental humidity evidence table](https://www.rch.org.au/uploadedFiles/Main/Content/rchcpg/hospital_clinical_guideline_index/Environmental%20humidity_Evidence%20table.pdf); [RCH guideline](https://www.rch.org.au/rchcpg/hospital_clinical_guideline_index/Environmental_humidity_for_premature_neonates/) |
 | Water loss through immature skin | Dehydration, electrolyte imbalance, weight loss | [Worcestershire NHS guideline](https://apps.worcsacute.nhs.uk/KeyDocumentPortal/Home/DownloadFile/3628) |
-| Alarm limit | No free source gives a fixed humidity alarm limit; IEC 60601-2-19 is not freely available. ± 10 %RH is a demo value | [IEC 60601-2-19](https://webstore.iec.ch/en/publication/64023) |
+| Alarms | A real incubator (GE Giraffe OmniBed) has no humidity-off-setpoint alarm; it alarms on the humidifier: Add Water and Check Water Reservoir (informational), Humidity Probe Failure and Humidifier Failure (high priority). Implemented in V22; the demo ± 10 %RH alarm (V21) is retired | GE Giraffe OmniBed Operator's Manual 6600-0342-011, pp. 1-15, 1-17 (see *Incubator alarm limits* above) |
 
 ## New accounts: first password
 

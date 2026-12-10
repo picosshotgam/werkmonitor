@@ -29,7 +29,7 @@ public class IncidentRepository {
     private static final String RULE_COLUMNS = """
             id, machine_id, name, metric_key, comparison_operator, reference_metric_key, match_value, threshold_value, unit,
             severity, last_evaluated_at, alarm_delay_seconds, clear_delay_seconds, deadband,
-            pending_breach_since, pending_breach_value, pending_clear_since, condition_metric_key, condition_value
+            pending_breach_since, pending_breach_value, pending_clear_since, condition_metric_key, condition_operator, condition_value
             """;
 
     private static final String INCIDENT_COLUMNS = """
@@ -371,6 +371,7 @@ public class IncidentRepository {
                 resultSet.getObject("pending_breach_value", Double.class),
                 toInstant(resultSet, "pending_clear_since"),
                 resultSet.getString("condition_metric_key"),
+                resultSet.getString("condition_operator"),
                 resultSet.getString("condition_value")
         );
     }

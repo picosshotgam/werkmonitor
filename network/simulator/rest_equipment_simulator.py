@@ -40,6 +40,11 @@ INCUBATOR_SETPOINT_C = {"air": 36.8, "skin": 36.5}
 INCUBATOR_HUMIDITY_SETPOINT = 70.0
 # Humidity the air falls to without water to evaporate: close to a dry room.
 ROOM_HUMIDITY = 40.0
+# Oxygen: room air is about 21 %. The setpoint is prescribed per baby; 30 % is only an example.
+ROOM_OXYGEN = 21.0
+INCUBATOR_OXYGEN_SETPOINT = 30.0
+# Seconds after "Add water" until the reservoir is dry and humidity starts to fall (demo).
+RESERVOIR_DRY_AFTER_SECONDS = 15.0
 
 
 def parse_args() -> argparse.Namespace:
@@ -48,13 +53,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--interval-seconds", type=float, default=2.0)
     parser.add_argument(
         "--scenario",
-        choices=("normal", "temperature-excursion", "power-failure", "door-left-open", "device-fault", "humidity-drop"),
+        choices=(
+            "normal", "temperature-excursion", "power-failure", "door-left-open", "device-fault",
+            "humidifier-empty", "air-probe-failure", "oxygen-drop",
+        ),
         default="normal",
         help=(
             "Normal operation, a repeating demo temperature excursion, a repeating mains power failure, "
             "the freezer door and incubator access door left open for 75 s of every 120 s, "
             "a device fault (freezer compressor, incubator fan) for 45 s of every 120 s, "
-            "or the incubator humidity dropping (no water to evaporate) for 45 s of every 120 s."
+            "the incubator humidifier running out of water for 45 s of every 120 s, "
+            "the incubator air probe disconnected for 45 s of every 120 s, "
+            "or the incubator oxygen falling below its setpoint for 45 s of every 120 s."
         ),
     )
     parser.add_argument(
@@ -169,7 +179,8 @@ def incubator_reading(
             # The skin probe has come loose: it reads low, so the heater runs at full power.
             heater_percent = 100.0
             air_target_c = 37.6
-            skin_target_c = setpoint_c - 0.8
+            # Past the real Baby Cold limit (1.0 °C under the set temperature, GE Giraffe manual).
+            skin_target_c = setpoint_c - 1.4
             skin_rate = 0.25
         else:
             air_target_c = 36.1 + math.sin(elapsed / 40) * 0.5
@@ -192,12 +203,31 @@ def incubator_reading(
     skin_c += (skin_target_c - skin_c) * min(1.0, skin_rate * interval)
     state.extra["skin_c"] = skin_c
 
-    # Humidity follows its setpoint; with no water to evaporate (or no power) it falls towards the room.
+    # The humidifier warns "Add water" when the reservoir is low (GE Giraffe OmniBed manual);
+    # shortly after, it is dry and the humidity falls towards the room, as it does without power.
+    water_low = scenario == "humidifier-empty" and in_event
+    reservoir_dry = water_low and elapsed % CYCLE_SECONDS >= RESERVOIR_DRY_AFTER_SECONDS
     humidity = state.extra.setdefault("humidity", INCUBATOR_HUMIDITY_SETPOINT)
-    humidity_drop = (scenario == "humidity-drop" and in_event) or not mains_power
+    humidity_drop = reservoir_dry or not mains_power
     humidity_target = ROOM_HUMIDITY if humidity_drop else INCUBATOR_HUMIDITY_SETPOINT + math.sin(elapsed / 25) * 2
     humidity += (humidity_target - humidity) * min(1.0, (0.08 if humidity_drop else 0.15) * interval)
     state.extra["humidity"] = humidity
+
+    # Oxygen with servo control: it stays near the setpoint. In the oxygen-drop scenario the supply
+    # stops (e.g. empty cylinder) and the hood air slowly returns towards room air (21 %).
+    oxygen = state.extra.setdefault("oxygen", INCUBATOR_OXYGEN_SETPOINT)
+    oxygen_lost = scenario == "oxygen-drop" and in_event
+    oxygen_target = ROOM_OXYGEN if oxygen_lost else INCUBATOR_OXYGEN_SETPOINT + math.sin(elapsed / 23) * 0.6
+    oxygen += (oxygen_target - oxygen) * min(1.0, (0.05 if oxygen_lost else 0.2) * interval)
+    state.extra["oxygen"] = oxygen
+
+    if scenario == "device-fault" and in_event:
+        fault = "FAN_FAULT"
+    elif scenario == "air-probe-failure" and in_event:
+        # GE Giraffe OmniBed: "Air Probe Disconnect", high priority, the heater turns off.
+        fault = "AIR_PROBE_DISCONNECTED"
+    else:
+        fault = "NONE"
 
     return {
         "controlMode": {"value": mode.upper()},
@@ -206,14 +236,18 @@ def incubator_reading(
         "setpointTemperature": {"value": setpoint_c, "unit": "°C"},
         "relativeHumidity": {"value": round(humidity + random.uniform(-0.5, 0.5), 1), "unit": "%RH"},
         "humiditySetpoint": {"value": INCUBATOR_HUMIDITY_SETPOINT, "unit": "%RH"},
+        # OK, ADD_WATER, RESERVOIR_MISSING, PROBE_FAILURE or HUMIDIFIER_FAILURE, as the incubator reports it.
+        "humidifierStatus": {"value": "ADD_WATER" if water_low else "OK"},
+        "oxygenConcentration": {"value": round(oxygen + random.uniform(-0.2, 0.2), 1), "unit": "%"},
+        "oxygenSetpoint": {"value": INCUBATOR_OXYGEN_SETPOINT, "unit": "%"},
         "heaterOutputPercent": {"value": round(min(100.0, heater_percent)), "unit": "%"},
         "ambientTemperature": {"value": round(ambient_c, 1), "unit": "°C"},
         "backupBatteryLevel": {"value": round(state.battery_percent), "unit": "%"},
         "accessDoorOpen": {"value": incubator_door_open(elapsed, scenario)},
         "powerSource": {"value": power_label(mains_power)},
-        # The incubator's own fault code. A failed fan is serious even while the air still reads normal:
-        # without airflow the heat no longer spreads evenly.
-        "deviceFault": {"value": "FAN_FAULT" if scenario == "device-fault" and in_event else "NONE"},
+        # The incubator's own fault code, e.g. FAN_FAULT, AIR_PROBE_DISCONNECTED or AIR_PROBE_FAILURE.
+        # A failed fan or air probe is serious even while the air still reads normal.
+        "deviceFault": {"value": fault},
     }
 
 
