@@ -3,7 +3,7 @@ import { formatLabel, formatMetricValue, formatValueWithUnit } from '../utils/fo
 import {
   BATTERY_KEY,
   DEVIATES_FROM,
-  SETPOINT_KEY,
+  setpointKeyFor,
   breachesRule,
   numericMetricKeys,
   numericValue,
@@ -36,7 +36,6 @@ export default function MetricCards({ readings, latestReading, rules }: MetricCa
   }
 
   const primaryKey = primaryTemperatureKey(latest.measurements)
-  const setpoint = latest.measurements[SETPOINT_KEY]
 
   return (
     <section className="metric-cards" aria-label="Current readings">
@@ -47,6 +46,8 @@ export default function MetricCards({ readings, latestReading, rules }: MetricCa
         const metricRules = rulesForMetric(rules, key)
         const breachedRule = metricRules.find((rule) => breachesRule(rule, latest.measurements))
         const Icon = metricIcon(key, unit)
+        const setpointKey = setpointKeyFor(key, primaryKey)
+        const setpoint = setpointKey ? latest.measurements[setpointKey] : undefined
         const history = source
           .slice(0, SPARKLINE_POINTS)
           .map((reading) => numericValue(reading.measurements[key]))
@@ -78,7 +79,7 @@ export default function MetricCards({ readings, latestReading, rules }: MetricCa
                 <>
                   <span className="status-dot" aria-hidden="true" />
                   {describeLimits(metricRules, latest.measurements)}
-                  {key === primaryKey && typeof setpoint?.value === 'number' && (
+                  {typeof setpoint?.value === 'number' && (
                     <> · setpoint {formatValueWithUnit(setpoint.value, setpoint.unit)}</>
                   )}
                 </>

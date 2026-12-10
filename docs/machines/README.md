@@ -111,7 +111,7 @@ It keeps premature or sick newborns warm. A small baby loses heat very quickly a
 |---|---|---|---|
 | **Air temperature** | The baby's environment | Alarm when it differs from the setpoint by a few °C; the standard defines the details | ✅ `airTemperature`; demo alarm at ± 1.0 °C from the setpoint in air mode, plus a fixed 38 °C overtemperature alarm |
 | Set temperature and control mode (air / skin) | Alarm limits should follow the setpoint, not be fixed values | e.g. 36.8 °C | ✅ `setpointTemperature`, `controlMode` (`AIR` / `SKIN`) |
-| Relative humidity and its setpoint | Very premature babies lose water through their skin | 40–80 % RH, as prescribed | ✅ `relativeHumidity`, ❌ setpoint |
+| Relative humidity and its setpoint | Very premature babies lose water through their skin | Guidelines: about 60–85 % in the first week, then lower | ✅ `relativeHumidity`, `humiditySetpoint` (70 %RH demo); demo alarm *Humidity off setpoint* at ± 10 %RH (migration `V21`); simulator scenario `humidity-drop` |
 | Heater output % | Constantly at 100 % means the incubator cannot keep up (open port, cold room, fault) | — | ✅ `heaterOutputPercent` |
 | Access ports / front panel open | Explains temperature drops and avoids false alarms | — | ✅ `accessDoorOpen`; demo alarm *Access door open too long* after 60 s (migration `V11`) |
 | Fan / airflow fault | Without airflow, heat spreads unevenly; this is a serious device alarm | — | ✅ `deviceFault` (demo codes); critical alarm *Device fault* (migration `V13`); `FAN_FAULT` in the simulator |
@@ -183,6 +183,7 @@ Demo delay settings (migration `V7`). The simulators compress time, so these are
 | Freezer temperature (−90 / −70 °C) | 10 s | 10 s | 1.0 °C | 15 min |
 | Incubator air temperature off setpoint (± 1.0 °C, air mode) and > 38 °C | 10 s | 10 s | 0.2 °C | a few minutes |
 | Incubator skin temperature off setpoint (± 0.5 °C, skin mode) | 10 s | 10 s | 0.1 °C | a few minutes |
+| Incubator humidity off setpoint (± 10 %RH, `V21`) | 10 s | 10 s | 2 %RH | no free source; set by hospital/manufacturer |
 | Backup battery (< 30 %) | 5 s | 10 s | 5 % | immediate to a few minutes |
 | Freezer door open too long (> 60 s, migration `V9`) | 0 s | 0 s | — | 1–3 min open |
 | Fridge and incubator door open too long (open for 60 s, migration `V11`) | 60 s | 0 s | — | 1–3 min open |

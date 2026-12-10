@@ -1,6 +1,6 @@
 import type { Alert, EquipmentOverview, IncidentRule, MeasurementBatch } from '../types/monitoring'
 import { formatLabel, formatMetric, formatTimestamp, formatValueWithUnit } from '../utils/formatters'
-import { SETPOINT_KEY, machineCondition, ruleConditionText, ruleLimitText, sortedEntries } from '../utils/metrics'
+import { isSetpointKey, machineCondition, ruleConditionText, ruleLimitText, sortedEntries } from '../utils/metrics'
 import { alertValueText, isStateAlert } from '../utils/alerts'
 import { CheckIcon, WarningIcon } from './Icons'
 
@@ -20,7 +20,7 @@ export default function MachineStatusPanel({ machine, latestReading, rules, aler
   const condition = machineCondition(machine, now)
   const machineAlerts = alerts.filter((alert) => alert.machineId === machine.machineId && alert.status === 'ACTIVE')
   const stateEntries = sortedEntries(latestReading?.measurements)
-    .filter(([key, metric]) => typeof metric.value !== 'number' || key === SETPOINT_KEY)
+    .filter(([key, metric]) => typeof metric.value !== 'number' || isSetpointKey(key))
 
   return (
     <section className="panel status-panel" aria-labelledby="status-panel-title">

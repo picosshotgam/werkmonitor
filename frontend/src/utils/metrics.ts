@@ -20,6 +20,7 @@ const METRIC_ORDER = [
   'ambientTemperature',
   'controlMode',
   'setpointTemperature',
+  'humiditySetpoint',
   'doorStatus',
   'doorOpen',
   'accessDoorOpen',
@@ -29,6 +30,18 @@ const METRIC_ORDER = [
 ]
 
 export const SETPOINT_KEY = 'setpointTemperature'
+/** Set values the machine reports; shown as context, not as readings with their own card. */
+const SETPOINT_KEYS = [SETPOINT_KEY, 'humiditySetpoint']
+/** The setpoint shown on a reading's card; the main temperature uses SETPOINT_KEY. */
+const SETPOINT_FOR: Record<string, string> = { relativeHumidity: 'humiditySetpoint' }
+
+export function isSetpointKey(key: string) {
+  return SETPOINT_KEYS.includes(key)
+}
+
+export function setpointKeyFor(key: string, primaryKey: string | undefined) {
+  return key === primaryKey ? SETPOINT_KEY : SETPOINT_FOR[key]
+}
 /** The incubator's control mode: AIR (controls on air temperature) or SKIN (on the skin probe). */
 export const CONTROL_MODE_KEY = 'controlMode'
 const SKIN_TEMPERATURE_KEY = 'skinTemperature'
@@ -72,7 +85,7 @@ export function numericMetricKeys(readings: MeasurementBatch[]) {
   const keys = new Set<string>()
   for (const reading of readings) {
     for (const [key, metric] of Object.entries(reading.measurements)) {
-      if (typeof metric.value === 'number' && key !== SETPOINT_KEY) keys.add(key)
+      if (typeof metric.value === 'number' && !isSetpointKey(key)) keys.add(key)
     }
   }
   return [...keys].sort(compareMetricKeys)
@@ -157,7 +170,7 @@ export function ruleLimitText(
 
 export function referenceLabel(metricKey: string | null | undefined) {
   if (!metricKey) return 'reference'
-  return metricKey === SETPOINT_KEY ? 'setpoint' : formatLabel(metricKey).toLowerCase()
+  return isSetpointKey(metricKey) ? 'setpoint' : formatLabel(metricKey).toLowerCase()
 }
 
 /** "air mode only" for a rule limited to controlMode = AIR; empty when it always applies. */

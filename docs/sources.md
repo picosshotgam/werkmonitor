@@ -51,6 +51,14 @@ the demo value is marked as such: a hospital sets it in its own risk assessment.
 | Roles and permissions | Least privilege; deny by default; validate permissions on every request; never rely on client-side checks | [OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) |
 | German hospital IT security | Roles and access rights are part of the hospital security standard (B3S) | [DKG – B3S Krankenhaus V1.3.1 (2026)](https://www.dkgev.de/fileadmin/Mediapool/2_Themen/2.1_Digitalisierung_Daten/2.1.4._IT-Sicherheit_und_technischer_Datenschutz/2.1.4.1._IT-Sicherheit_im_Krankenhaus/B3S_V1.3.1_Reinfassung._2026-01-14.pdf) |
 
+## Incubator humidity
+
+| Topic | What we took from it | Source |
+|---|---|---|
+| Humidity is prescribed for very premature babies | Practice ranges from about 60 to 85 % in the first week, then lower; above 75 % after 14 days may slow skin maturation | [RCH – Environmental humidity evidence table](https://www.rch.org.au/uploadedFiles/Main/Content/rchcpg/hospital_clinical_guideline_index/Environmental%20humidity_Evidence%20table.pdf); [RCH guideline](https://www.rch.org.au/rchcpg/hospital_clinical_guideline_index/Environmental_humidity_for_premature_neonates/) |
+| Water loss through immature skin | Dehydration, electrolyte imbalance, weight loss | [Worcestershire NHS guideline](https://apps.worcsacute.nhs.uk/KeyDocumentPortal/Home/DownloadFile/3628) |
+| Alarm limit | No free source gives a fixed humidity alarm limit; IEC 60601-2-19 is not freely available. ± 10 %RH is a demo value | [IEC 60601-2-19](https://webstore.iec.ch/en/publication/64023) |
+
 ## New accounts: first password
 
 | Topic | What we took from it | Source |

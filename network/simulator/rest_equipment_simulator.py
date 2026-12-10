@@ -36,6 +36,10 @@ BATTERY_REPLACE_DUE = "2027-12-01"
 # The incubator controls either on air temperature (air mode) or on a skin probe (skin mode);
 # the set temperature means the air or the skin target, as on the incubator's own display.
 INCUBATOR_SETPOINT_C = {"air": 36.8, "skin": 36.5}
+# Humidity prescribed by staff (guidelines: about 60-85 % in the first week). Demo value.
+INCUBATOR_HUMIDITY_SETPOINT = 70.0
+# Humidity the air falls to without water to evaporate: close to a dry room.
+ROOM_HUMIDITY = 40.0
 
 
 def parse_args() -> argparse.Namespace:
@@ -44,12 +48,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--interval-seconds", type=float, default=2.0)
     parser.add_argument(
         "--scenario",
-        choices=("normal", "temperature-excursion", "power-failure", "door-left-open", "device-fault"),
+        choices=("normal", "temperature-excursion", "power-failure", "door-left-open", "device-fault", "humidity-drop"),
         default="normal",
         help=(
             "Normal operation, a repeating demo temperature excursion, a repeating mains power failure, "
             "the freezer door and incubator access door left open for 75 s of every 120 s, "
-            "or a device fault (freezer compressor, incubator fan) for 45 s of every 120 s."
+            "a device fault (freezer compressor, incubator fan) for 45 s of every 120 s, "
+            "or the incubator humidity dropping (no water to evaporate) for 45 s of every 120 s."
         ),
     )
     parser.add_argument(
@@ -187,12 +192,20 @@ def incubator_reading(
     skin_c += (skin_target_c - skin_c) * min(1.0, skin_rate * interval)
     state.extra["skin_c"] = skin_c
 
+    # Humidity follows its setpoint; with no water to evaporate (or no power) it falls towards the room.
+    humidity = state.extra.setdefault("humidity", INCUBATOR_HUMIDITY_SETPOINT)
+    humidity_drop = (scenario == "humidity-drop" and in_event) or not mains_power
+    humidity_target = ROOM_HUMIDITY if humidity_drop else INCUBATOR_HUMIDITY_SETPOINT + math.sin(elapsed / 25) * 2
+    humidity += (humidity_target - humidity) * min(1.0, (0.08 if humidity_drop else 0.15) * interval)
+    state.extra["humidity"] = humidity
+
     return {
         "controlMode": {"value": mode.upper()},
         "airTemperature": {"value": round(state.temperature_c + random.uniform(-0.08, 0.08), 2), "unit": "°C"},
         "skinTemperature": {"value": round(skin_c + random.uniform(-0.03, 0.03), 2), "unit": "°C"},
         "setpointTemperature": {"value": setpoint_c, "unit": "°C"},
-        "relativeHumidity": {"value": round(55 + math.sin(elapsed / 25) * 2 + random.uniform(-0.5, 0.5), 1), "unit": "%RH"},
+        "relativeHumidity": {"value": round(humidity + random.uniform(-0.5, 0.5), 1), "unit": "%RH"},
+        "humiditySetpoint": {"value": INCUBATOR_HUMIDITY_SETPOINT, "unit": "%RH"},
         "heaterOutputPercent": {"value": round(min(100.0, heater_percent)), "unit": "%"},
         "ambientTemperature": {"value": round(ambient_c, 1), "unit": "°C"},
         "backupBatteryLevel": {"value": round(state.battery_percent), "unit": "%"},
