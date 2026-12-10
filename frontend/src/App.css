@@ -738,12 +738,18 @@
   text-align: right;
 }
 
-.status-rules h3 {
-  margin: 0 0 8px;
+.status-rules summary {
+  cursor: pointer;
+  margin: 0;
+  padding: 4px 0;
   color: var(--ink-soft);
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+.status-rules[open] summary {
+  margin-bottom: 8px;
 }
 
 .status-rules ul {

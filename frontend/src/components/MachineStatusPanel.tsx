@@ -67,8 +67,9 @@ export default function MachineStatusPanel({ machine, latestReading, rules, aler
           </div>
         </dl>
 
-        <div className="status-rules">
-          <h3>Alarm rules</h3>
+        {/* Closed by default: the list is long; one click shows it. */}
+        <details className="status-rules">
+          <summary>Alarm rules ({rules.length})</summary>
           {rules.length === 0 ? <span className="muted">No enabled rules</span> : (
             <ul>
               {rules.map((rule) => (
@@ -81,7 +82,7 @@ export default function MachineStatusPanel({ machine, latestReading, rules, aler
               ))}
             </ul>
           )}
-        </div>
+        </details>
       </div>
     </section>
   )
