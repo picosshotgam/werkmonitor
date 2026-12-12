@@ -64,11 +64,12 @@ GE/Ohmeda **Giraffe OmniBed Operator's Manual**, doc. 6600-0342-011 (2001), page
 | Air Temp >40 °C | > 40 °C when the set temperature is above 37 °C | all modes |
 | Humidifier | "Add Water" (reservoir low), probe failure, humidifier failure; no humidity deviation alarm listed | — |
 | Power Failure / Fan Failure | at once, high priority | all modes |
+| Check Baby (heater) | radiant heater at 100 % for more than 12 min; after 15 min dual tone and heater off (p. 1-14) | **canopy open only** (radiant warmer) |
 | Air Probe Failure / Air Probe Disconnect | at once, high priority, heater off (p. 1-13) | canopy closed |
 
 Settings and performance from the same manual (pp. 1-2, A-1, A-2): air set temperature 20–37 °C (37–39 °C only with the >37 °C button); skin (baby) set temperature 35–37 °C (37–37.5 °C with the button); humidity setting 30–95 %RH in 5 % steps; operating room temperature 20–30 °C; control accuracy ± 1.0 °C; variability ± 0.5 °C; warm-up < 50 min.
 
-Used in migrations `V22` (humidifier) and `V23` (temperature, power, fan). **Not modelled yet:** the 60 / 30 / 15 min pause of *Low Air Temp* after power-on, closing the canopy or raising the setpoint, and the escalation of Baby Hot/Cold to high priority after 5 min at more than 2 °C. The manual has no door-open and no battery-level alarm, so ours are switched off for the incubator.
+Used in migrations `V22` (humidifier) and `V23` (temperature, power, fan). **Not modelled yet:** the 60 / 30 / 15 min pause of *Low Air Temp* after power-on, closing the canopy or raising the setpoint, and the escalation of Baby Hot/Cold to high priority after 5 min at more than 2 °C. The manual has no door-open and no battery-level alarm, so ours are switched off for the incubator. *Check Baby* (heater at 100 % for 12 min) applies only with the canopy open, so there is no heater alarm for our closed incubator; `heaterOutputPercent` is shown for information.
 
 ## Freezer alarms (real device)
 
