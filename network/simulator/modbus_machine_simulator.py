@@ -38,8 +38,10 @@ COIL_KEYS = ("door_open", "compressor_running", "mains_power")
 SETPOINT_C = 4.0
 CYCLE_SECONDS = 120.0
 EXCURSION_SECONDS = 45.0
-# In the door-left-open scenario the door stays open this long in each cycle.
-DOOR_LEFT_OPEN_SECONDS = 75.0
+# In the door-left-open scenario the door stays open 200 s of every 300 s: longer than the
+# 3-minute door alarm of the TSX blood bank refrigerator manual.
+DOOR_LEFT_OPEN_SECONDS = 200.0
+DOOR_CYCLE_SECONDS = 300.0
 
 
 def parse_args() -> argparse.Namespace:
@@ -126,7 +128,7 @@ async def update_environment(
 
         ambient_c = 22.0 + math.sin(elapsed / 120.0) * 0.8 + random.uniform(-0.1, 0.1)
         door_open = 20.0 <= elapsed % 60.0 < 30.0
-        if scenario == "door-left-open" and elapsed % CYCLE_SECONDS < DOOR_LEFT_OPEN_SECONDS:
+        if scenario == "door-left-open" and elapsed % DOOR_CYCLE_SECONDS < DOOR_LEFT_OPEN_SECONDS:
             door_open = True
 
         if scenario == "warm-excursion" and in_event:

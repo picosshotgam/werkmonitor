@@ -71,6 +71,19 @@ Settings and performance from the same manual (pp. 1-2, A-1, A-2): air set tempe
 
 Used in migrations `V22` (humidifier) and `V23` (temperature, power, fan). **Not modelled yet:** the 60 / 30 / 15 min pause of *Low Air Temp* after power-on, closing the canopy or raising the setpoint, and the escalation of Baby Hot/Cold to high priority after 5 min at more than 2 °C. The manual has no door-open and no battery-level alarm, so ours are switched off for the incubator. *Check Baby* (heater at 100 % for 12 min) applies only with the canopy open, so there is no heater alarm for our closed incubator; `heaterOutputPercent` is shown for information.
 
+## Blood fridge alarms (real device)
+
+Thermo Scientific, *Blood Bank Refrigerators TSX Series, Installation and Operation*, 327930H01, Rev. J, February 2021. https://documents.thermofisher.com/TFS-Assets/LPD/manuals/327930H01_RevJ_English.pdf
+
+| Item | What the manual says | Page |
+|---|---|---|
+| Temperature alarms | "Default cold and warm alarm values are 2°C and 5.5°C"; setpoint 4 °C default | 31 (9.7 Alarms), 23 |
+| Door | alarm "when the door is ajar for approximately 3 minutes with default door alarm setting" | 31 |
+| Power failure | audible alarm on power failure, no delay given | 31 |
+| Battery | a "Battery low" indicator decided by the fridge (no percentage); replace the alarm battery every twelve months at most | 31, 38 |
+
+Used in migration `V27`: low 2.0 °C, high 5.5 °C, power at once, door 180 s; the 30 % battery rule is switched off. Both temperature limits lie inside the +2 to +6 °C of the Richtlinie Hämotherapie (see *Blood storage in Germany*).
+
 ## Freezer alarms (real device)
 
 Thermo Scientific, *Ultra Low Temperature Freezers TSX Series, Installation and Operation*, 328442H01, Revision L, 01/2021. https://documents.thermofisher.com/TFS-Assets/LPD/manuals/TSX%20User%20Manual%20EN_revL%20(current).pdf

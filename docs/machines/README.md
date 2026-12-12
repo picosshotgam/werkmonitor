@@ -39,11 +39,11 @@ The controller switches the compressor on and off to hold the setpoint. Opening 
 
 | Signal | Why it matters | Example values | Simulated today |
 |---|---|---|---|
-| **Product temperature** (probe in a bottle of fluid that behaves like a blood bag) | This is the temperature the blood actually has. An air probe jumps every time the door opens and causes false alarms. | Alarm below 2.5 °C or above 5.5 °C (B501 example) | ✅ `internalTemperature` (probe type not modelled) |
+| **Product temperature** (probe in a bottle of fluid that behaves like a blood bag) | This is the temperature the blood actually has. An air probe jumps every time the door opens and causes false alarms. | Thermo Scientific TSX blood bank refrigerator: alarm below **2 °C** or above **5.5 °C** (defaults), setpoint 4 °C | ✅ `internalTemperature` (probe type not modelled); these limits at once (`V27`) |
 | Setpoint | Detects a wrong or tampered setting | 4 °C | ✅ `setpointTemperature` |
-| Door open / closed **and how long** | A door left open is the most common cause of warming | Alarm after about 1–3 min open | ✅ state (`doorStatus`); the dashboard derives the open time and counts openings from the stored readings; demo alarm *Door open too long* after 60 s (migration `V11`) |
+| Door open / closed **and how long** | A door left open is the most common cause of warming | TSX manual: door ajar alarm after about **3 min** (default) | ✅ state (`doorStatus`); the dashboard derives the open time and counts openings from the stored readings; alarm *Door open too long* after 180 s (`V27`) |
 | Compressor running / idle | Running non-stop while still warm means a cooling fault or leak | — | ✅ `compressorState` |
-| Mains power / alarm battery | A power cut stops the cooling; the battery keeps the alarm and monitoring alive | Alarm on power loss; battery below 30 % | ✅ `powerSource`, `backupBatteryLevel`; critical alarm *Mains power lost* after 5 s on battery (migration `V11`) |
+| Mains power / alarm battery | A power cut stops the cooling; the battery keeps the alarm and monitoring alive | TSX manual: alarm on power failure; a *Battery low* indicator decided by the fridge, no percentage; replace the alarm battery at least every 12 months | ✅ `powerSource`, `backupBatteryLevel`; critical alarm *Mains power lost* at once (`V27`); no battery-percentage alarm (switched off in `V27`) |
 | Room temperature | A hot room makes the fridge work harder | 15–32 °C typical | ✅ `ambientTemperature` |
 | Device alarm / fault code, probe fault | The fridge's own alarm should reach the central screen too | — | ✅ `deviceFault` (demo codes); critical alarm *Device fault* (migration `V13`); `PROBE_FAULT` in the simulator |
 | Min/max since last check | Required for documentation of each storage period | — | ✅ derived from stored readings, with an audited reset (see [Counters](#counters-and-the-live-door-indicator)) |
@@ -181,14 +181,14 @@ Demo delay settings (migration `V7`). The simulators compress time, so these are
 
 | Rule | Alarm delay | Clear delay | Dead band | Typical real alarm delay |
 |---|---|---|---|---|
-| Fridge temperature (2.5 / 5.5 °C) | 10 s | 10 s | 0.2 °C | 10–15 min |
+| Fridge temperature (2.0 / 5.5 °C, TSX blood bank manual, `V27`) | 0 s | 10 s | 0.2 °C | at once (manual gives no delay) |
 | Freezer temperature (−90 / −70 °C) | 10 s | 10 s | 1.0 °C | 15 min |
 | Incubator air temperature: more than 1.5 °C above / 3.0 °C below the setpoint (air mode, warning); > 38 °C when setpoint < 37 °C, > 40 °C when setpoint ≥ 37 °C (critical), `V23` | 0 s | 10 s | 0.2 °C | at once (GE Giraffe OmniBed manual) |
 | Incubator skin temperature: more than 1.0 °C above / below the setpoint (skin mode, warning), `V23` | 0 s | 10 s | 0.1 °C | at once (GE Giraffe OmniBed manual) |
 | Incubator humidifier: Add water / Check water reservoir (warning), Humidity probe failure / Humidifier failure (critical), `V22` | 0 s | 0 s | — | shown when detected (GE Giraffe OmniBed manual) |
 | Backup battery (< 30 %) | 5 s | 10 s | 5 % | immediate to a few minutes |
 | Freezer door open too long (> 60 s, migration `V9`) | 0 s | 0 s | — | 1–3 min open |
-| Fridge door open too long (open for 60 s, migration `V11`); switched off for the incubator in `V23` (the manual has no door alarm; an open door shows as low air temperature) | 60 s | 0 s | — | 1–3 min open |
+| Fridge door open too long (open for 180 s, TSX manual, `V27`; was 60 s in `V11`); switched off for the incubator in `V23` (the manual has no door alarm; an open door shows as low air temperature) | 60 s | 0 s | — | 1–3 min open |
 | Mains power lost (on battery, all machines, critical, `V11`) | 5 s | 10 s | — | immediate to 1 min |
 | Device fault (fault code other than `NONE`, all machines, critical, `V13`) | 5 s | 10 s | — | immediate |
 
