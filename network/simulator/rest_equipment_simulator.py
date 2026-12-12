@@ -55,7 +55,7 @@ def parse_args() -> argparse.Namespace:
         "--scenario",
         choices=(
             "normal", "temperature-excursion", "power-failure", "door-left-open", "device-fault",
-            "humidifier-empty", "air-probe-failure", "oxygen-drop",
+            "humidifier-empty", "air-probe-failure", "oxygen-drop", "dirty-filter",
         ),
         default="normal",
         help=(
@@ -64,7 +64,8 @@ def parse_args() -> argparse.Namespace:
             "a device fault (freezer compressor, incubator fan) for 45 s of every 120 s, "
             "the incubator humidifier running out of water for 45 s of every 120 s, "
             "the incubator air probe disconnected for 45 s of every 120 s, "
-            "or the incubator oxygen falling below its setpoint for 45 s of every 120 s."
+            "the incubator oxygen falling below its setpoint for 45 s of every 120 s, "
+            "or the freezer reporting a dirty condenser filter for 45 s of every 120 s."
         ),
     )
     parser.add_argument(
@@ -145,6 +146,8 @@ def freezer_reading(state: MachineState, elapsed: float, interval: float, scenar
         "doorOpen": {"value": door_open},
         "doorOpenSeconds": {"value": round(door_open_seconds), "unit": "s"},
         "compressorState": {"value": "RUNNING" if compressor_running else "IDLE"},
+        # OK or CLEAN_FILTER, as the freezer reports it (Thermo Scientific TSX: "Clean Filter" notification).
+        "filterStatus": {"value": "CLEAN_FILTER" if scenario == "dirty-filter" and in_event else "OK"},
         "powerSource": {"value": power_label(mains_power)},
         "deviceFault": {"value": device_fault},
     }

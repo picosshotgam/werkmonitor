@@ -70,6 +70,17 @@ Settings and performance from the same manual (pp. 1-2, A-1, A-2): air set tempe
 
 Used in migrations `V22` (humidifier) and `V23` (temperature, power, fan). **Not modelled yet:** the 60 / 30 / 15 min pause of *Low Air Temp* after power-on, closing the canopy or raising the setpoint, and the escalation of Baby Hot/Cold to high priority after 5 min at more than 2 °C. The manual has no door-open and no battery-level alarm, so ours are switched off for the incubator.
 
+## Freezer alarms (real device)
+
+Thermo Scientific, *Ultra Low Temperature Freezers TSX Series, Installation and Operation*, 328442H01, Revision L, 01/2021. https://documents.thermofisher.com/TFS-Assets/LPD/manuals/TSX%20User%20Manual%20EN_revL%20(current).pdf
+
+| Item | What the manual says | Page |
+|---|---|---|
+| Clean Filter | "Clean Filter Active": notification, no tone, yellow; "Recommend to clean the filter and condenser" | 50 (Appendix A) |
+| Filter / condenser cleaning | Condenser filters every two or three months; condenser at least every six months | 36 |
+
+Used in migration `V25` (*Clean filter*, WARNING, at once). The manual does not say what makes the freezer report a dirty filter; the freezer decides that itself.
+
 ## Incubator oxygen
 
 The GE Giraffe OmniBed has no oxygen control of its own (manual p. 3-7: free-flow oxygen only with an external servo-controlled system), so the oxygen limit comes from Dräger:

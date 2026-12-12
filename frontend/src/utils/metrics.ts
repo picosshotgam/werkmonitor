@@ -28,6 +28,7 @@ const METRIC_ORDER = [
   'doorOpen',
   'accessDoorOpen',
   'compressorState',
+  'filterStatus',
   'powerSource',
   'deviceFault',
 ]

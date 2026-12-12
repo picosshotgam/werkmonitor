@@ -79,7 +79,7 @@ Thick insulation and several inner doors keep the cold in. A hot room or a dusty
 | Room temperature | ULT performance drops sharply in hot rooms | Below about 32 °C | ✅ `ambientTemperature` |
 | Door open / closed **and how long** | Each opening lets warm, moist air in, which also forms ice | Alarm after about 1–2 min | ✅ `doorOpen` and `doorOpenSeconds` (the freezer's own door timer); demo alarm *Door open too long* after 60 s |
 | Compressor states (stage 1 and 2) | A failing stage shows as constant running or no running | — | ✅ one combined `compressorState` |
-| Condenser temperature / filter warning | An early warning, days before the chamber warms | — | ❌ |
+| Condenser filter warning | A dirty filter lets the condenser run hot; an early warning, days before the chamber warms | Thermo Scientific TSX: *Clean Filter* notification; clean the filters every 2–3 months, the condenser every 6 months | ✅ `filterStatus` (`OK` / `CLEAN_FILTER`); warning *Clean filter* at once (`V25`). Scenario `dirty-filter` |
 | Mains power / alarm battery | Power cut means warming starts | Alarm on power loss | ✅ `powerSource`, `backupBatteryLevel` |
 | Alarm battery voltage and replacement date | The display shows e.g. 13.2 VDC and "replace in 12 months"; a worn battery fails exactly when it is needed | Replace every 2–3 years | ✅ `backupBatteryVoltage`, `batteryReplaceDue` |
 | Min/max since reset and over 24 h, door-opening count | The "Excursions" and "Door openings" counters on the freezer's own status screen | — | ✅ derived from stored readings (see [Counters](#counters-and-the-live-door-indicator)) |
