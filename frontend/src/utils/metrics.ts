@@ -19,6 +19,7 @@ const METRIC_ORDER = [
   'heaterOutputPercent',
   'backupBatteryLevel',
   'ambientTemperature',
+  'compressorTemperature',
   'controlMode',
   'setpointTemperature',
   'humiditySetpoint',

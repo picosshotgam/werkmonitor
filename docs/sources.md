@@ -78,8 +78,11 @@ Thermo Scientific, *Ultra Low Temperature Freezers TSX Series, Installation and 
 |---|---|---|
 | Clean Filter | "Clean Filter Active": notification, no tone, yellow; "Recommend to clean the filter and condenser" | 50 (Appendix A) |
 | Filter / condenser cleaning | Condenser filters every two or three months; condenser at least every six months | 36 |
+| Compressor Temperature | Alarm setpoint for the second-stage compressor sump temperature, range 70–98 °C, default 94 °C | 18 |
+| Compressor Temperature notification | no tone, yellow, "Contact customer service" | 50 |
+| Compressors run continuously | Troubleshooting symptom only: low setpoint, frost, dirty condenser, damaged gasket | 40 |
 
-Used in migration `V25` (*Clean filter*, WARNING, at once). The manual does not say what makes the freezer report a dirty filter; the freezer decides that itself.
+Used in migrations `V25` (*Clean filter*, WARNING, at once) and `V26` (*Compressor temperature high*, > 94 °C, WARNING, at once). No compressor run-time alarm: the manual has none. The normal compressor temperatures in the simulator are synthetic; the manual gives only the limit. The manual does not say what makes the freezer report a dirty filter; the freezer decides that itself.
 
 ## Incubator oxygen
 

@@ -56,6 +56,7 @@ def parse_args() -> argparse.Namespace:
         choices=(
             "normal", "temperature-excursion", "power-failure", "door-left-open", "device-fault",
             "humidifier-empty", "air-probe-failure", "oxygen-drop", "dirty-filter",
+            "compressor-hot",
         ),
         default="normal",
         help=(
@@ -65,7 +66,8 @@ def parse_args() -> argparse.Namespace:
             "the incubator humidifier running out of water for 45 s of every 120 s, "
             "the incubator air probe disconnected for 45 s of every 120 s, "
             "the incubator oxygen falling below its setpoint for 45 s of every 120 s, "
-            "or the freezer reporting a dirty condenser filter for 45 s of every 120 s."
+            "the freezer reporting a dirty condenser filter for 45 s of every 120 s, "
+            "or the freezer compressor running hot for 45 s of every 120 s."
         ),
     )
     parser.add_argument(
@@ -134,6 +136,18 @@ def freezer_reading(state: MachineState, elapsed: float, interval: float, scenar
         state.temperature_c += (target_c - state.temperature_c) * min(1.0, 0.2 * interval)
         compressor_running = 10 <= elapsed % 50 < 40 or state.temperature_c > FREEZER_SETPOINT_C + 1
 
+    # Second-stage compressor sump temperature. The TSX manual gives only the alarm setpoint (94 °C);
+    # the normal values here are synthetic. In compressor-hot it climbs past 94 °C (e.g. dirty condenser).
+    sump_c = state.extra.setdefault("sump_c", 75.0)
+    if scenario == "compressor-hot" and in_event:
+        sump_target_c = 97.0
+    elif compressor_running:
+        sump_target_c = 78.0 + math.sin(elapsed / 45) * 2
+    else:
+        sump_target_c = 68.0
+    sump_c += (sump_target_c - sump_c) * min(1.0, 0.08 * interval)
+    state.extra["sump_c"] = sump_c
+
     battery_volts = BATTERY_EMPTY_VOLTS + (BATTERY_FULL_VOLTS - BATTERY_EMPTY_VOLTS) * state.battery_percent / 100
 
     return {
@@ -146,6 +160,7 @@ def freezer_reading(state: MachineState, elapsed: float, interval: float, scenar
         "doorOpen": {"value": door_open},
         "doorOpenSeconds": {"value": round(door_open_seconds), "unit": "s"},
         "compressorState": {"value": "RUNNING" if compressor_running else "IDLE"},
+        "compressorTemperature": {"value": round(sump_c, 1), "unit": "°C"},
         # OK or CLEAN_FILTER, as the freezer reports it (Thermo Scientific TSX: "Clean Filter" notification).
         "filterStatus": {"value": "CLEAN_FILTER" if scenario == "dirty-filter" and in_event else "OK"},
         "powerSource": {"value": power_label(mains_power)},
