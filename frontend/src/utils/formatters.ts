@@ -40,6 +40,19 @@ export function formatTimestamp(value: string | undefined) {
   }).format(date)
 }
 
+/** Date and time to the second, for audit trails. */
+export function formatPreciseTimestamp(value: string | undefined) {
+  if (!value) return '—'
+
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+
+  return new Intl.DateTimeFormat('de-DE', {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+  }).format(date)
+}
+
 export function formatTimeOnly(value: string) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '—'
@@ -48,4 +61,36 @@ export function formatTimeOnly(value: string) {
     hour: '2-digit',
     minute: '2-digit',
   }).format(date)
+}
+
+export function formatClockTime(value: string | number) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+
+  return new Intl.DateTimeFormat('de-DE', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).format(date)
+}
+
+/** "just now", "12 s ago", "3 min ago", "2 h ago". */
+export function formatRelativeTime(value: string | undefined | null, now: number) {
+  if (!value) return '—'
+  const time = new Date(value).getTime()
+  if (Number.isNaN(time)) return '—'
+
+  const seconds = Math.max(0, Math.round((now - time) / 1000))
+  if (seconds < 5) return 'just now'
+  if (seconds < 60) return `${seconds} s ago`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes} min ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 48) return `${hours} h ago`
+  return formatTimestamp(value)
+}
+
+export function formatValueWithUnit(value: number, unit: string | null | undefined) {
+  const formatted = formatMetricValue(value)
+  return unit ? `${formatted} ${unit}` : formatted
 }
