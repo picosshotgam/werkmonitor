@@ -27,7 +27,9 @@ EVENT_SECONDS = 45.0
 
 FREEZER_SETPOINT_C = -80.0
 # In the door-left-open scenario the freezer door and incubator access door stay open this long per cycle.
-DOOR_LEFT_OPEN_SECONDS = 75.0
+DOOR_LEFT_OPEN_SECONDS = 200.0
+# ... of every 300 s: longer than the 3-minute door alarm of the TSX freezer manual.
+DOOR_CYCLE_SECONDS = 300.0
 # Backup battery: about 13.2 V fully charged, 11.8 V empty (a 12 V alarm battery).
 BATTERY_FULL_VOLTS = 13.2
 BATTERY_EMPTY_VOLTS = 11.8
@@ -61,7 +63,7 @@ def parse_args() -> argparse.Namespace:
         default="normal",
         help=(
             "Normal operation, a repeating demo temperature excursion, a repeating mains power failure, "
-            "the freezer door and incubator access door left open for 75 s of every 120 s, "
+            "the freezer door and incubator access door left open for 200 s of every 300 s, "
             "a device fault (freezer compressor, incubator fan) for 45 s of every 120 s, "
             "the incubator humidifier running out of water for 45 s of every 120 s, "
             "the incubator air probe disconnected for 45 s of every 120 s, "
@@ -99,7 +101,7 @@ def power_label(mains_power: bool) -> str:
 
 def freezer_door_open(elapsed: float, scenario: str) -> bool:
     """Short routine openings (5 s a minute); in door-left-open, also one long opening per cycle."""
-    if scenario == "door-left-open" and elapsed % CYCLE_SECONDS < DOOR_LEFT_OPEN_SECONDS:
+    if scenario == "door-left-open" and elapsed % DOOR_CYCLE_SECONDS < DOOR_LEFT_OPEN_SECONDS:
         return True
     return 18 <= elapsed % 60 < 23
 
@@ -170,7 +172,7 @@ def freezer_reading(state: MachineState, elapsed: float, interval: float, scenar
 
 def incubator_door_open(elapsed: float, scenario: str) -> bool:
     """Short routine openings (5 s every 70 s); in door-left-open, one long opening per cycle."""
-    if scenario == "door-left-open" and elapsed % CYCLE_SECONDS < DOOR_LEFT_OPEN_SECONDS:
+    if scenario == "door-left-open" and elapsed % DOOR_CYCLE_SECONDS < DOOR_LEFT_OPEN_SECONDS:
         return True
     return 24 <= elapsed % 70 < 29
 

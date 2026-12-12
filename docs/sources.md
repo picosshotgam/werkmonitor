@@ -95,8 +95,11 @@ Thermo Scientific, *Ultra Low Temperature Freezers TSX Series, Installation and 
 | Compressor Temperature | Alarm setpoint for the second-stage compressor sump temperature, range 70–98 °C, default 94 °C | 18 |
 | Compressor Temperature notification | no tone, yellow, "Contact customer service" | 50 |
 | Compressors run continuously | Troubleshooting symptom only: low setpoint, frost, dirty condenser, damaged gasket | 40 |
+| Door Open Ajar | "Door open for greater than 3 minutes will cause door open alarm", high priority | 46 |
+| System Battery Low | notification decided by the freezer ("System battery is XX.XV. Recommend replacing battery"), no percentage | 47 |
+| Warm / cold alarm | set by the user: warm from −40 °C to within 5 °C of the setpoint, cold from −99 °C to within 5 °C; warm alarm off for 12 h after a warm start | 18 |
 
-Used in migrations `V25` (*Clean filter*, WARNING, at once) and `V26` (*Compressor temperature high*, > 94 °C, WARNING, at once). No compressor run-time alarm: the manual has none. The normal compressor temperatures in the simulator are synthetic; the manual gives only the limit. The manual does not say what makes the freezer report a dirty filter; the freezer decides that itself.
+Used in migrations `V25` (*Clean filter*, WARNING, at once) and `V26` (*Compressor temperature high*, > 94 °C, WARNING, at once). No compressor run-time alarm: the manual has none. Migration `V28`: door 180 s, power and device fault at once, 30 % battery rule switched off. The warm/cold limits (−70 / −90 °C) stay hospital settings inside the manual's ranges; their 10 s delay is ours, the manual gives none. The normal compressor temperatures in the simulator are synthetic; the manual gives only the limit. The manual does not say what makes the freezer report a dirty filter; the freezer decides that itself.
 
 ## Incubator oxygen
 
