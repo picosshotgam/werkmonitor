@@ -58,7 +58,7 @@ def parse_args() -> argparse.Namespace:
         choices=(
             "normal", "temperature-excursion", "power-failure", "door-left-open", "device-fault",
             "humidifier-empty", "air-probe-failure", "oxygen-drop", "dirty-filter",
-            "compressor-hot",
+            "compressor-hot", "battery-low",
         ),
         default="normal",
         help=(
@@ -69,7 +69,8 @@ def parse_args() -> argparse.Namespace:
             "the incubator air probe disconnected for 45 s of every 120 s, "
             "the incubator oxygen falling below its setpoint for 45 s of every 120 s, "
             "the freezer reporting a dirty condenser filter for 45 s of every 120 s, "
-            "or the freezer compressor running hot for 45 s of every 120 s."
+            "the freezer compressor running hot for 45 s of every 120 s, "
+            "or the freezer reporting its alarm battery low for 45 s of every 120 s."
         ),
     )
     parser.add_argument(
@@ -159,6 +160,8 @@ def freezer_reading(state: MachineState, elapsed: float, interval: float, scenar
         "backupBatteryLevel": {"value": round(state.battery_percent), "unit": "%"},
         "backupBatteryVoltage": {"value": round(battery_volts, 1), "unit": "V"},
         "batteryReplaceDue": {"value": BATTERY_REPLACE_DUE},
+        # The freezer decides itself when its battery is low (TSX manual p. 47, "System Battery Low").
+        "batteryStatus": {"value": "LOW" if scenario == "battery-low" and in_event else "OK"},
         "doorOpen": {"value": door_open},
         "doorOpenSeconds": {"value": round(door_open_seconds), "unit": "s"},
         "compressorState": {"value": "RUNNING" if compressor_running else "IDLE"},

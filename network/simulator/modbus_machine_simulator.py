@@ -13,6 +13,7 @@ Coils (function code 1):
     0  door open
     1  compressor running
     2  mains power present (0 means the unit runs on its backup battery)
+    3  battery low indicator (the refrigerator decides itself, TSX manual p. 26)
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ INPUT_REGISTER_KEYS = (
     "battery_percent",
     "fault_code",
 )
-COIL_KEYS = ("door_open", "compressor_running", "mains_power")
+COIL_KEYS = ("door_open", "compressor_running", "mains_power", "battery_low")
 
 SETPOINT_C = 4.0
 CYCLE_SECONDS = 120.0
@@ -51,7 +52,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--update-seconds", type=float, default=1.0, help="Simulator update interval.")
     parser.add_argument(
         "--scenario",
-        choices=("normal", "warm-excursion", "power-failure", "door-left-open", "device-fault"),
+        choices=("normal", "warm-excursion", "power-failure", "door-left-open", "device-fault", "battery-low"),
         default="normal",
         help="Data pattern to simulate (default: normal).",
     )
@@ -71,7 +72,7 @@ def build_device(state: dict[str, int | bool]) -> SimDevice:
             return
 
         if function_code == 1:
-            # The simulator stores coils packed 16 per register; coils 0-2 live in the first register.
+            # The simulator stores coils packed 16 per register; coils 0-3 live in the first register.
             if current_registers:
                 current_registers[0] = sum(
                     1 << bit for bit, key in enumerate(COIL_KEYS) if state[key]
@@ -161,6 +162,7 @@ async def update_environment(
         state["door_open"] = door_open
         state["compressor_running"] = compressor_running
         state["mains_power"] = mains_power
+        state["battery_low"] = scenario == "battery-low" and in_event
 
         print(
             f"[SIM] temperature={state['temperature_tenths_c'] / 10:.1f} C "
@@ -187,6 +189,7 @@ async def run() -> None:
         "door_open": False,
         "compressor_running": True,
         "mains_power": True,
+        "battery_low": False,
     }
     device = build_device(state)
     server = ModbusTcpServer(device, address=(args.host, args.port))

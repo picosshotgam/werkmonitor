@@ -80,9 +80,9 @@ Thermo Scientific, *Blood Bank Refrigerators TSX Series, Installation and Operat
 | Temperature alarms | "Default cold and warm alarm values are 2°C and 5.5°C"; setpoint 4 °C default | 31 (9.7 Alarms), 23 |
 | Door | alarm "when the door is ajar for approximately 3 minutes with default door alarm setting" | 31 |
 | Power failure | audible alarm on power failure, no delay given | 31 |
-| Battery | a "Battery low" indicator decided by the fridge (no percentage); replace the alarm battery every twelve months at most | 31, 38 |
+| Battery | a "Battery low" indicator decided by the fridge (no percentage): "illuminates when the backup battery is low"; troubleshooting "Low battery icon is lit: 12V backup battery needs to be replaced"; replace the alarm battery every twelve months at most | 26, 32, 38, 39 |
 
-Used in migration `V27`: low 2.0 °C, high 5.5 °C, power at once, door 180 s; the 30 % battery rule is switched off. Both temperature limits lie inside the +2 to +6 °C of the Richtlinie Hämotherapie (see *Blood storage in Germany*).
+Used in migration `V27`: low 2.0 °C, high 5.5 °C, power at once, door 180 s; the 30 % battery rule is switched off. Migration `V29`: *Battery low* (`batteryStatus` = `LOW`), WARNING, at once. Both temperature limits lie inside the +2 to +6 °C of the Richtlinie Hämotherapie (see *Blood storage in Germany*).
 
 ## Freezer alarms (real device)
 
@@ -99,7 +99,7 @@ Thermo Scientific, *Ultra Low Temperature Freezers TSX Series, Installation and 
 | System Battery Low | notification decided by the freezer ("System battery is XX.XV. Recommend replacing battery"), no percentage | 47 |
 | Warm / cold alarm | set by the user: warm from −40 °C to within 5 °C of the setpoint, cold from −99 °C to within 5 °C; warm alarm off for 12 h after a warm start | 18 |
 
-Used in migrations `V25` (*Clean filter*, WARNING, at once) and `V26` (*Compressor temperature high*, > 94 °C, WARNING, at once). No compressor run-time alarm: the manual has none. Migration `V28`: door 180 s, power and device fault at once, 30 % battery rule switched off. The warm/cold limits (−70 / −90 °C) stay hospital settings inside the manual's ranges; their 10 s delay is ours, the manual gives none. The normal compressor temperatures in the simulator are synthetic; the manual gives only the limit. The manual does not say what makes the freezer report a dirty filter; the freezer decides that itself.
+Used in migrations `V25` (*Clean filter*, WARNING, at once) and `V26` (*Compressor temperature high*, > 94 °C, WARNING, at once). No compressor run-time alarm: the manual has none. Migration `V28`: door 180 s, power and device fault at once, 30 % battery rule switched off. Migration `V29`: *Battery low* (`batteryStatus` = `LOW`, the freezer's *System Battery Low*), WARNING, at once; priority *None* in the manual, so our lowest level. The warm/cold limits (−70 / −90 °C) stay hospital settings inside the manual's ranges; their 10 s delay is ours, the manual gives none. The normal compressor temperatures in the simulator are synthetic; the manual gives only the limit. The manual does not say what makes the freezer report a dirty filter; the freezer decides that itself.
 
 ## Incubator oxygen
 

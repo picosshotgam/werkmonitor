@@ -43,7 +43,7 @@ def build_measurements(registers: list[int], coils: list[bool]) -> dict[str, dic
     temperature_c, setpoint_c, ambient_c = (to_signed16(value) / 10.0 for value in registers[:3])
     battery_percent = registers[3]
     fault_code = FAULT_CODES.get(registers[4], f"UNKNOWN_{registers[4]}")
-    door_open, compressor_running, mains_power = coils[:3]
+    door_open, compressor_running, mains_power, battery_low = coils[:4]
     return {
         "internalTemperature": {"value": round(temperature_c, 1), "unit": "°C"},
         "setpointTemperature": {"value": round(setpoint_c, 1), "unit": "°C"},
@@ -52,6 +52,7 @@ def build_measurements(registers: list[int], coils: list[bool]) -> dict[str, dic
         "doorStatus": {"value": "OPEN" if door_open else "CLOSED"},
         "compressorState": {"value": "RUNNING" if compressor_running else "IDLE"},
         "powerSource": {"value": "MAINS" if mains_power else "BATTERY"},
+        "batteryStatus": {"value": "LOW" if battery_low else "OK"},
         "deviceFault": {"value": fault_code},
     }
 
@@ -113,7 +114,7 @@ def run() -> None:
                 )
                 coil_response = client.read_coils(
                     address=0,
-                    count=3,
+                    count=4,
                     device_id=args.device_id,
                 )
                 if register_response.isError() or coil_response.isError():

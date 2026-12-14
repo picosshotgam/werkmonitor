@@ -18,6 +18,7 @@ const METRIC_ORDER = [
   'oxygenConcentration',
   'heaterOutputPercent',
   'backupBatteryLevel',
+  'batteryStatus',
   'ambientTemperature',
   'compressorTemperature',
   'controlMode',
