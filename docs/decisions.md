@@ -16,9 +16,10 @@ Each decision: the problem, the options, what was chosen, and why.
 - **Choice:** A gateway per interface translates into **one** JSON format with names and units:
   - fridge: Modbus TCP (our example design);
   - freezer: **Modbus ASCII**, its real *Remote Serial* port, from the register table in its manual (Appendix D);
-  - incubator: sends JSON itself (its real RS-232 *ThermaLink* format is not in our manual, so it is not modelled yet).
+  - incubator: its real **RS-232 data line**, one ASCII text line every 2 s, from the GE Giraffe OmniBed service manual (Appendix C).
 - **Why:** This translation is the core of the project. The backend stays simple and never needs to know a protocol. A new machine type only needs a new gateway.
 - **Freezer details:** only what the register table has is used. Values the table does not offer (room temperature, battery %, compressor temperature, door timer) were dropped rather than invented; two rules were adapted in `V30`.
+- **Incubator details:** the data line has temperatures, setpoints, mode, heater, humidity, oxygen and the incubator's own alarm codes, but no door, no power source, no humidifier status and no names for the alarm codes. Those rules were retired in `V31`; a power failure is seen because the data stops (*No data received*). SpO2, pulse rate and weight are in the line but are patient data, so the gateway never forwards them.
 
 ## 3. PostgreSQL, with readings as JSONB
 

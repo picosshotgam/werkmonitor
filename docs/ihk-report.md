@@ -52,7 +52,7 @@ The real order of the work, from the git history:
 | Alarm management | 5 – 8 Dec | Delays, dead band, setpoint alarms, door/power/fault alarms, notifications, escalation | **[TO FILL]** |
 | Security | 9 Dec | Login, roles, activation links, no-data alarm, maintenance mode | **[TO FILL]** |
 | Real limits from manuals | 10 – 12 Dec | Incubator, freezer, fridge limits from the manuals | **[TO FILL]** |
-| Tests, translation and documentation | 14 Dec | 80 automated tests, battery-low signal, freezer on its real Modbus ASCII interface, documentation | **[TO FILL]** |
+| Tests, translation and documentation | 14 Dec | 98 automated tests, battery-low signal, freezer on its real Modbus ASCII interface, incubator on its real RS-232 data line, documentation | **[TO FILL]** |
 | **Total** | | | **[TO FILL]** |
 
 ### 2.2 Process (Entwicklungsprozess)
@@ -139,7 +139,7 @@ One screen with a sidebar: *Overview* (all machines, problems first), *Machines*
 - The **Modbus simulator** behaves like the fridge: temperatures in tenths of a degree in input registers, door/compressor/power/battery-low as coils.
 - The **gateway** reads them every few seconds, converts them (`41` → `4.1 °C`) and sends JSON with the device API key.
 - The **freezer** is connected through its **real** interface: Modbus ASCII on its *Remote Serial* port, exactly as the register table in its manual describes (Appendix D). The frame code (`network/modbus_ascii.py`) is written by hand: `:` + hex + LRC check sum + CR LF. The freezer gateway decodes signed 32-bit values, tenths of a degree and alarm bits into named values.
-- The **REST simulator** sends the incubator values directly.
+- The **incubator** is connected through its **real** interface too: the RS-232 data line of the GE Giraffe OmniBed, one ASCII text line every 2 seconds, as its service manual describes (Appendix C). The gateway splits the line into fields and translates them; it never forwards SpO2, pulse rate or weight (patient data).
 - **Scenarios** (door left open, power failure, battery low, oxygen drop…) make each alarm visible on demand.
 
 ### 5.2 Backend (Java, Spring Boot)
@@ -168,7 +168,7 @@ One live stream for the whole screen; REST for the first load. The normal range 
 
 ## 6. Quality assurance (Qualitätssicherung)
 
-- **80 automated tests** (JUnit, Mockito, MockMvc, Vitest, Python unittest), all passing. Details: [tests.md](tests.md).
+- **98 automated tests** (JUnit, Mockito, MockMvc, Vitest, Python unittest), all passing. Details: [tests.md](tests.md).
 - **The tests catch bugs:** bugs were put in on purpose (e.g. `≥` instead of `>` at 5.5 °C, or a nurse allowed on the Users page); the tests failed, and passed again after the fix.
 - **End-to-end runs** with every scenario: e.g. fridge door alarm after 181 s (limit 180 s), oxygen alarm at −3.1 %, battery-low alarm at once on both machines.
 - **Static checks:** TypeScript compiler and oxlint without errors before each push.
@@ -200,12 +200,12 @@ One live stream for the whole screen; REST for the first load. The normal range 
 
 | Requirement | Result |
 |---|---|
-| Translation of each machine's interface | ✅ fridge Modbus TCP, freezer Modbus ASCII (real register table), incubator JSON |
+| Translation of each machine's interface | ✅ fridge Modbus TCP, freezer Modbus ASCII (real register table), incubator RS-232 data line (real format) |
 | Alarm rules from the manuals | ✅ all three machines |
 | Live dashboard, acknowledgement | ✅ |
 | Notification and escalation | ✅ log and webhook (SMS/push only simulated) |
 | Maintenance mode, login, roles, audit trail | ✅ |
-| Automated tests | ✅ 80 tests |
+| Automated tests | ✅ 98 tests |
 | Time plan kept | **[TO FILL]** |
 
 ### 8.2 What I learned (Lessons learned)
@@ -218,7 +218,7 @@ One live stream for the whole screen; REST for the first load. The normal range 
 - A separate API key for each gateway; HTTPS
 - Database tests with a real PostgreSQL (Testcontainers)
 - Connect a real device instead of a simulator (the freezer gateway already follows the real register table)
-- Incubator: its real RS-232 *ThermaLink* interface, once its data format is available
+- Incubator: names for its alarm codes (not in the service manual), and a real serial cable instead of local TCP
 
 ---
 

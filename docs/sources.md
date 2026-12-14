@@ -69,6 +69,18 @@ GE/Ohmeda **Giraffe OmniBed Operator's Manual**, doc. 6600-0342-011 (2001), page
 
 Settings and performance from the same manual (pp. 1-2, A-1, A-2): air set temperature 20–37 °C (37–39 °C only with the >37 °C button); skin (baby) set temperature 35–37 °C (37–37.5 °C with the button); humidity setting 30–95 %RH in 5 % steps; operating room temperature 20–30 °C; control accuracy ± 1.0 °C; variability ± 0.5 °C; warm-up < 50 min.
 
+**Data interface:** GE/Datex-Ohmeda **Giraffe OmniBed Service Manual**, doc. 6600-0343-000 (2001), Appendix C "RS-232 Serial Data", pp. 249–251 (PDF pp. 278–280). Copy: [usme.com PDF](https://usme.com/wp-content/uploads/2022/06/GE_Giraffe_OmniBed_Technical_Manual.pdf).
+
+| Fact | Value | Page |
+|---|---|---|
+| Port | female 9-pin D connector, shared with Nurse Call: pin 2 receive, pin 3 transmit, pin 5 ground | 249 |
+| Settings | 19200 bps, no parity, 8 data bits, 1 stop bit; ASCII; repeated every 2 s | 249 |
+| Power failure | "all serial communication will cease until power is restored" | 249 |
+| Line | `HYB_1.40,36.1,OPEN,28.3,33.0,36.5,100,N,N,C,00,063,D,L,02043,0000,00,43,000,000,03,00`: product + software, probe 1, probe 2 (`OPEN` = none), air, DET, patient control temperature, heater power, patient / open bed / closed bed mode, humidity set point (`00` = off), humidity, air curtain LED, fan speed, heat sink resistance, weight (g), O2 set point, O2, SpO2, pulse rate (these four from software 1.42), alarm codes, `00` | 249–250 |
+| Nurse Call contact | pins 1–6 closed when normal, open on alarm or power off | 250–251 |
+
+Not in the manual: what each alarm code means, its priority, the line ending. Used in migration `V31`: humidifier, mains power and device-fault rules retired (the line has none of these values); *Incubator alarm* (any code, CRITICAL, our choice) replaces *Device fault*. SpO2, pulse rate and weight are not forwarded (patient data).
+
 Used in migrations `V22` (humidifier) and `V23` (temperature, power, fan). **Not modelled yet:** the 60 / 30 / 15 min pause of *Low Air Temp* after power-on, closing the canopy or raising the setpoint, and the escalation of Baby Hot/Cold to high priority after 5 min at more than 2 °C. The manual has no door-open and no battery-level alarm, so ours are switched off for the incubator. *Check Baby* (heater at 100 % for 12 min) applies only with the canopy open, so there is no heater alarm for our closed incubator; `heaterOutputPercent` is shown for information.
 
 ## Blood fridge alarms (real device)

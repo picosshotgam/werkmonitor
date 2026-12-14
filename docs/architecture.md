@@ -7,11 +7,12 @@ flowchart LR
     subgraph Machines["Machines (simulated)"]
         BBR["Blood fridge BBR-001<br/>Modbus TCP"]
         ULT["Freezer ULT-001<br/>Modbus ASCII (serial)"]
-        NICU["Incubator NICU-001"]
+        NICU["Incubator NICU-001<br/>RS-232 data line (serial)"]
     end
 
     GW["Fridge gateway<br/>(Python)"]
     GW2["Freezer gateway<br/>(Python)"]
+    GW3["Incubator gateway<br/>(Python)"]
 
     subgraph Backend["Backend: Spring Boot, port 8080"]
         IN["Reading intake<br/>POST /api/v1/machines/{id}/measurements"]
@@ -22,7 +23,7 @@ flowchart LR
         SEC["Login, roles, CSRF<br/>(Spring Security)"]
     end
 
-    DB[("PostgreSQL<br/>Flyway V1–V29")]
+    DB[("PostgreSQL<br/>Flyway V1–V31")]
     UI["Dashboard<br/>React + TypeScript"]
     PEOPLE["Staff on duty<br/>(log / webhook)"]
 
@@ -30,7 +31,8 @@ flowchart LR
     GW -- "HTTP JSON + API key" --> IN
     ULT -- "ASCII frames :19 03 0530…" --> GW2
     GW2 -- "HTTP JSON + API key" --> IN
-    NICU -- "HTTP JSON + API key" --> IN
+    NICU -- "ASCII line HYB_1.42,36.5,…,00" --> GW3
+    GW3 -- "HTTP JSON + API key" --> IN
     IN --> AE
     AE --> DB
     IN --> DB

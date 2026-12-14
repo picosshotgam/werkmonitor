@@ -160,7 +160,7 @@ Openings are counted from the stored readings. A gap of more than 60 seconds in 
 
 ![How a reading becomes an alert](images/incident-flow.svg)
 
-1. Every 2–5 seconds, each machine's reading reaches the backend (the fridge through the Modbus gateway, the others over REST).
+1. Every 2–5 seconds, each machine's reading reaches the backend (each through its gateway: fridge Modbus TCP, freezer Modbus ASCII, incubator RS-232 data line).
 2. The backend checks the reading against that machine's enabled **rules**, e.g. "internal temperature > 5.5 °C" or "backup battery < 30 %".
 3. **Alarm delay.** A reading outside the limit starts a timer. The incident (`ACTIVE`) opens only if the value is *still* outside the limit when the rule's alarm delay has passed. A short door opening or a single noisy reading therefore causes no alarm. The incident records both times: *outside limit since* and *alarm opened*.
 4. While the incident is open, later readings update its latest and **worst** value. There is only one open incident per rule.
@@ -243,10 +243,11 @@ Sources: [docs/sources.md](../sources.md).
    cd network
    .\.venv\Scripts\python.exe simulator\modbus_machine_simulator.py --scenario power-failure
    .\.venv\Scripts\python.exe gateway\modbus_edge_gateway.py
-   .\.venv\Scripts\python.exe simulator\rest_equipment_simulator.py --scenario power-failure
+   .\.venv\Scripts\python.exe simulator\incubator_serial_simulator.py --scenario power-failure
+   .\.venv\Scripts\python.exe gateway\incubator_serial_gateway.py
    ```
 
-   Other scenarios: `warm-excursion` (fridge only) and `temperature-excursion` (freezer and incubator); incubator only: `humidifier-empty`, `air-probe-failure`, `oxygen-drop`.
+   Other scenarios: `warm-excursion` (fridge only) and `temperature-excursion` (freezer and incubator); incubator only: `oxygen-drop`, `skin-probe-off`, `device-alarm`.
 3. Watch the Overview page, or call `GET /api/v1/incidents?status=ALL&limit=50`.
 4. To go back to normal, restart the simulators without `--scenario`.
 
@@ -272,7 +273,7 @@ The test recorded 80 samples of `/api/v1/incidents` and the latest readings, wit
 
 ### What the test shows
 
-- **The alert chain works end to end:** simulator → gateway/REST → rule check → incident → live dashboard → history.
+- **The alert chain works end to end:** simulator → gateway → rule check → incident → live dashboard → history.
 - **Alerts flapped without an alarm delay.** An incident opens on the first reading outside the limit and closes on the first reading back inside. Incidents were very short: one closed after only about 5 seconds, so a value hovering at the limit would open and close an incident with every reading. This led to the alarm delays, dead band and acknowledgement described in [How alerts work](#how-alerts-work); see test 2.
 - **There is no separate power-failure alarm.** The outage is only noticed indirectly, through temperature or battery rules. A rule on `powerSource = BATTERY` would alarm immediately. It needs a new rule type for text values; today's rules only compare numbers.
 

@@ -18,7 +18,7 @@ No database or running server is needed: the tests replace the database with sta
 
 ## Result
 
-**80 tests, all passing** (14 December 2026).
+**98 tests, all passing** (14 December 2026).
 
 | Test file | Tests | What it checks |
 |---|---:|---|
@@ -29,7 +29,9 @@ No database or running server is needed: the tests replace the database with sta
 | `frontend/src/utils/metrics.test.ts` | 14 | Dashboard calculations and texts |
 | `network/tests/test_modbus_ascii.py` | 13 | Freezer Modbus ASCII frames |
 | `network/tests/test_freezer_gateway.py` | 8 | Freezer translation and simulated port |
-| **Total** | **80** | |
+| `network/tests/test_giraffe_serial.py` | 9 | Incubator RS-232 data line |
+| `network/tests/test_incubator_gateway.py` | 9 | Incubator translation, no patient data |
+| **Total** | **98** | |
 
 Tools: JUnit 5, AssertJ, Mockito and Spring MockMvc in the backend; Vitest in the dashboard; Python `unittest` for the gateways.
 
@@ -80,6 +82,14 @@ Built from the examples printed in the freezer manual (Appendix D):
 
 Each register becomes the right named value: −80.0 °C setpoint, 228 V, door from `0x670` b9, power from `0x66F` b1, battery low b5, clean filter b12, compressor health b7, device faults b4 and b15. The freezer's own 3-minute door alarm bit (b3) is **not** taken as "door open". The simulated port answers every register the gateway reads, refuses unknown addresses with error code 2, ignores other devices, and reports 0 V during a power failure.
 
+### Incubator RS-232 data line (9)
+
+Built from the example line printed in the incubator's service manual (Appendix C): every field is read (product, temperatures, `OPEN` = no probe, modes, heater, humidity, fan, weight, oxygen, alarm codes, the closing `00`). No alarm, one alarm and several alarms. Broken lines (unknown product, no `00` at the end, too short, bad temperature, mode or fan letter, bad version) are refused. **Mistake found in the manual:** it says the oxygen fields come only from software 1.42, but its own example says 1.40 and has them; read strictly, the extra fields look like alarm codes. The simulator sends 1.42.
+
+### Incubator translation (9)
+
+Air mode compares with the set temperature (DET), skin mode with the skin set temperature; `OPEN` sends no skin temperature; humidifier off (`00`) sends no humidity setpoint; oxygen `0`/`0` (no oxygen module) sends no oxygen; several alarm codes are joined. **SpO2, pulse rate and weight are never forwarded** (patient data).
+
 ## Do the tests really find bugs?
 
 A test that never fails is worthless. So each test file was checked by breaking the code on purpose:
@@ -90,6 +100,7 @@ A test that never fails is worthless. So each test file was checked by breaking 
 | Dashboard: low limit calculated as base **−** limit instead of **+** | 3 |
 | Security: a nurse allowed to open the Users page | 2 |
 | Freezer: check sum calculated as sum instead of minus sum | 9 |
+| Incubator: gateway forwards SpO2 | 1 |
 
 After each check the code was restored and all tests passed again.
 
@@ -104,6 +115,8 @@ Besides the automated tests, every alarm was tested end to end with the simulato
 | `oxygen-drop` (incubator) | more than 3 % below setpoint | opened at −3.1 %, resolved afterwards |
 | `compressor-hot` (freezer, Modbus ASCII) | *Compressor health* at once | opened at once, resolved after 45 s |
 | `battery-low` (fridge and freezer) | *Battery low* at once | both opened at once and resolved after 45 s |
+| `device-alarm` (incubator, RS-232) | *Incubator alarm* at once (code 03) | opened at once, resolved after the event |
+| `power-failure` (incubator, RS-232) | data stops → *No data received* | opened after about 12 s, resolved when data came back |
 
 ## Not tested automatically
 
