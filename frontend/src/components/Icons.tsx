@@ -91,3 +91,11 @@ export const SoundOffIcon = (props: IconProps) => (
 export const UsersIcon = (props: IconProps) => (
   <Svg {...props}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7" /><path d="M18 14.5a6.5 6.5 0 0 1 3.5 5.5" /></Svg>
 )
+
+export const PencilIcon = (props: IconProps) => (
+  <Svg {...props}><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></Svg>
+)
+
+export const TrashIcon = (props: IconProps) => (
+  <Svg {...props}><path d="M4 7h16" /><path d="M9 7V4.5h6V7" /><path d="M6 7l1 13h10l1-13" /><path d="M10 11v6" /><path d="M14 11v6" /></Svg>
+)

@@ -1570,6 +1570,8 @@
 .form-success { color: #18794e; font-size: 13px; }
 .users-table select { padding: 4px 6px; }
 .user-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.button-icon { width: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.button-icon .icon { width: 16px; height: 16px; }
 .row-disabled td { color: #8a93a3; }
 .you-tag { margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: #e8eef8; color: #1d4f91; font-size: 11px; }
 .user-status { font-size: 12px; font-weight: 600; }

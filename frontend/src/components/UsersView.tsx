@@ -6,6 +6,7 @@ import { useUsers } from '../hooks/useUsers'
 import type { ActivationLink, ManagedUser } from '../hooks/useUsers'
 import { formatTimestamp } from '../utils/formatters'
 import ConfirmDialog from './ConfirmDialog'
+import { PencilIcon, TrashIcon } from './Icons'
 
 const ROLES: Role[] = ['VIEWER', 'NURSE', 'TECHNICIAN', 'ADMIN']
 
@@ -193,7 +194,20 @@ function UserRow({ user, isMe, onChange, onResetPassword, onUnlock, onEdit, onDe
       <td><span className={`user-status user-status-${status.split(' ')[0].toLowerCase()}`}>{status}</span></td>
       <td>{user.lastLoginAt ? formatTimestamp(user.lastLoginAt) : 'never'}</td>
       <td className="user-actions">
-        <button type="button" className="button button-small" onClick={onEdit}>Edit</button>
+        <button type="button" className="button button-small button-icon" onClick={onEdit}
+          title={`Edit ${user.username}`} aria-label={`Edit ${user.username}`}>
+          <PencilIcon />
+        </button>
+        <button
+          type="button"
+          className="button button-small button-icon button-danger"
+          disabled={isMe}
+          onClick={onDelete}
+          title={isMe ? 'You cannot delete your own account' : `Delete ${user.username}`}
+          aria-label={`Delete ${user.username}`}
+        >
+          <TrashIcon />
+        </button>
         <button type="button" className="button button-small" disabled={isMe}
           onClick={() => onChange(
             { displayName: user.displayName, role: user.role, enabled: !user.enabled },
@@ -204,14 +218,6 @@ function UserRow({ user, isMe, onChange, onResetPassword, onUnlock, onEdit, onDe
         <button type="button" className="button button-small" onClick={onResetPassword} disabled={isMe}
           title={isMe ? 'Use Change password for your own account' : undefined}>Reset password</button>
         {user.locked && <button type="button" className="button button-small" onClick={onUnlock}>Unlock</button>}
-        <button
-          type="button"
-          className="button button-small button-danger"
-          disabled={isMe}
-          onClick={onDelete}
-        >
-          Delete
-        </button>
       </td>
     </tr>
   )
