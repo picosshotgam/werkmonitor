@@ -237,16 +237,20 @@ function MachineTile({ machine, detail, door, alerts, onOpen, maintenance, now }
         {low !== undefined && high !== undefined && ` · range ${formatMetricValue(low)} to ${formatValueWithUnit(high, temperature?.unit)}`}
       </span>
 
+      {/* Only what the machine reports: the incubator's data line has no battery and no door. */}
       <span className="tile-facts">
-        <span>
-          <span className="tile-fact-label">Backup battery</span>
-          {battery === null ? '—' : `${battery} %`}
-          {power && ` · ${formatMetric(power)}`}
-        </span>
-        <span>
-          <span className="tile-fact-label">Door</span>
-          {latestDoorKey ? formatDoor(doorValue) : '—'}
-        </span>
+        {(battery !== null || power) && (
+          <span>
+            <span className="tile-fact-label">{battery === null ? 'Power' : 'Backup battery'}</span>
+            {battery === null ? formatMetric(power) : `${battery} %${power ? ` · ${formatMetric(power)}` : ''}`}
+          </span>
+        )}
+        {latestDoorKey && (
+          <span>
+            <span className="tile-fact-label">Door</span>
+            {formatDoor(doorValue)}
+          </span>
+        )}
         <span>
           <span className="tile-fact-label">Last reading</span>
           {formatRelativeTime(machine.latestReading?.receivedAt, now)}
