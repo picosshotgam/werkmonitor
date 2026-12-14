@@ -52,7 +52,7 @@ The real order of the work, from the git history:
 | Alarm management | 5 – 8 Dec | Delays, dead band, setpoint alarms, door/power/fault alarms, notifications, escalation | **[TO FILL]** |
 | Security | 9 Dec | Login, roles, activation links, no-data alarm, maintenance mode | **[TO FILL]** |
 | Real limits from manuals | 10 – 12 Dec | Incubator, freezer, fridge limits from the manuals | **[TO FILL]** |
-| Tests and documentation | 14 Dec | 59 automated tests, battery-low signal, documentation | **[TO FILL]** |
+| Tests, translation and documentation | 14 Dec | 80 automated tests, battery-low signal, freezer on its real Modbus ASCII interface, documentation | **[TO FILL]** |
 | **Total** | | | **[TO FILL]** |
 
 ### 2.2 Process (Entwicklungsprozess)
@@ -81,7 +81,7 @@ The machines alarm only on the device. Nobody sees all machines at once. There i
 
 | Requirement | Kind |
 |---|---|
-| Collect readings over Modbus TCP and over HTTP/JSON | functional |
+| Collect readings over each machine's own interface (Modbus TCP, Modbus ASCII, HTTP/JSON) and translate them into one format | functional |
 | Alarm rules per machine: high/low limit, distance from setpoint, states (door, power, fault), no data | functional |
 | Alarm limits from the manufacturer manuals | functional |
 | Live dashboard, alarm list, acknowledgement with a comment | functional |
@@ -99,7 +99,7 @@ Details for each machine, what is measured and why: [machines/README.md](machine
 | Machine | Main limits (source) |
 |---|---|
 | Blood fridge `BBR-001` | below 2.0 °C or above 5.5 °C; door 3 min; power failure at once (Thermo Scientific TSX Blood Bank manual) |
-| Freezer `ULT-001` | door 3 min; compressor above 94 °C; clean filter; power failure at once (Thermo Scientific TSX manual); warm/cold −70/−90 °C as hospital settings |
+| Freezer `ULT-001` | door 3 min; compressor health, clean filter, battery low as the freezer reports them; power failure at once (Thermo Scientific TSX manual); warm/cold −70/−90 °C as hospital settings |
 | Incubator `NICU-001` | air +1.5 / −3.0 °C from the setpoint; skin ±1.0 °C; above 38 °C / 40 °C; oxygen ±3 % (GE Giraffe OmniBed manual, Dräger) |
 
 ---
@@ -108,7 +108,7 @@ Details for each machine, what is measured and why: [machines/README.md](machine
 
 ### 4.1 Architecture
 
-See [architecture.md](architecture.md) (with diagram). In short: machines → (gateway) → backend → PostgreSQL, and dashboard ↔ backend over REST and a live stream.
+See [architecture.md](architecture.md) (with diagram). In short: machines → gateway (translation) → backend → PostgreSQL, and dashboard ↔ backend over REST and a live stream.
 
 ### 4.2 Important decisions
 
@@ -138,7 +138,8 @@ One screen with a sidebar: *Overview* (all machines, problems first), *Machines*
 
 - The **Modbus simulator** behaves like the fridge: temperatures in tenths of a degree in input registers, door/compressor/power/battery-low as coils.
 - The **gateway** reads them every few seconds, converts them (`41` → `4.1 °C`) and sends JSON with the device API key.
-- The **REST simulator** sends the freezer and incubator values directly.
+- The **freezer** is connected through its **real** interface: Modbus ASCII on its *Remote Serial* port, exactly as the register table in its manual describes (Appendix D). The frame code (`network/modbus_ascii.py`) is written by hand: `:` + hex + LRC check sum + CR LF. The freezer gateway decodes signed 32-bit values, tenths of a degree and alarm bits into named values.
+- The **REST simulator** sends the incubator values directly.
 - **Scenarios** (door left open, power failure, battery low, oxygen drop…) make each alarm visible on demand.
 
 ### 5.2 Backend (Java, Spring Boot)
@@ -167,7 +168,7 @@ One live stream for the whole screen; REST for the first load. The normal range 
 
 ## 6. Quality assurance (Qualitätssicherung)
 
-- **59 automated tests** (JUnit, Mockito, MockMvc, Vitest), all passing. Details: [tests.md](tests.md).
+- **80 automated tests** (JUnit, Mockito, MockMvc, Vitest, Python unittest), all passing. Details: [tests.md](tests.md).
 - **The tests catch bugs:** bugs were put in on purpose (e.g. `≥` instead of `>` at 5.5 °C, or a nurse allowed on the Users page); the tests failed, and passed again after the fix.
 - **End-to-end runs** with every scenario: e.g. fridge door alarm after 181 s (limit 180 s), oxygen alarm at −3.1 %, battery-low alarm at once on both machines.
 - **Static checks:** TypeScript compiler and oxlint without errors before each push.
@@ -187,6 +188,9 @@ One live stream for the whole screen; REST for the first load. The normal range 
 | The Dräger PDF could not be downloaded | Used the published excerpts and documented that in sources.md |
 | The pymodbus library changed its API between versions | Version fixed in `requirements.txt` (3.16.2) |
 | Port 5173 was already used by another project | Dashboard on port 5180 |
+| The freezer manual's example answers have wrong check sums, one is a byte short, and the alarm list skips bit 1 | Found by tests built from the manual; the gateway checks every frame and refuses broken ones |
+| The freezer's register table has no room temperature, battery %, compressor temperature or door timer | Not invented: those values were dropped, the door rule now times the door state and the compressor rule uses the freezer's own *compressor health* bit (`V30`) |
+| No serial cable on the development PC | The same Modbus ASCII frames over local TCP, like a serial device server |
 
 ---
 
@@ -196,12 +200,12 @@ One live stream for the whole screen; REST for the first load. The normal range 
 
 | Requirement | Result |
 |---|---|
-| Modbus and HTTP intake | ✅ |
+| Translation of each machine's interface | ✅ fridge Modbus TCP, freezer Modbus ASCII (real register table), incubator JSON |
 | Alarm rules from the manuals | ✅ all three machines |
 | Live dashboard, acknowledgement | ✅ |
 | Notification and escalation | ✅ log and webhook (SMS/push only simulated) |
 | Maintenance mode, login, roles, audit trail | ✅ |
-| Automated tests | ✅ 59 tests |
+| Automated tests | ✅ 80 tests |
 | Time plan kept | **[TO FILL]** |
 
 ### 8.2 What I learned (Lessons learned)
@@ -213,7 +217,8 @@ One live stream for the whole screen; REST for the first load. The normal range 
 - Real push or SMS alerts to phones
 - A separate API key for each gateway; HTTPS
 - Database tests with a real PostgreSQL (Testcontainers)
-- Connect a real device instead of a simulator
+- Connect a real device instead of a simulator (the freezer gateway already follows the real register table)
+- Incubator: its real RS-232 *ThermaLink* interface, once its data format is available
 
 ---
 

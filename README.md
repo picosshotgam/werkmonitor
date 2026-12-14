@@ -5,10 +5,10 @@ WerkMonitor watches three kinds of hospital equipment and raises an alarm when s
 | Machine | ID | Connected by | Main value |
 |---|---|---|---|
 | Blood bank refrigerator | `BBR-001` | Modbus TCP, through a Python gateway | storage temperature, 2–5.5 °C |
-| Ultra-low temperature freezer | `ULT-001` | REST (HTTP + JSON) | chamber temperature, −90 to −70 °C |
+| Ultra-low temperature freezer | `ULT-001` | **Modbus ASCII**, its real serial interface from the manual, through a Python gateway | chamber temperature, −90 to −70 °C |
 | Neonatal incubator | `NICU-001` | REST (HTTP + JSON) | air temperature, ± setpoint |
 
-The machines are **simulated**. All alarm limits come from the real manufacturer manuals (Thermo Scientific TSX, GE Giraffe OmniBed); every number and page is listed in [docs/sources.md](docs/sources.md). No patient data is stored.
+Each machine speaks its own interface; the gateways **translate** it into one clean JSON format for the backend. The machines are **simulated**. All alarm limits come from the real manufacturer manuals (Thermo Scientific TSX, GE Giraffe OmniBed); every number and page is listed in [docs/sources.md](docs/sources.md). No patient data is stored.
 
 ## What it does
 
@@ -62,7 +62,7 @@ docs/       Documentation (see below)
 
    Open http://localhost:5180.
 
-4. **Simulators**: the Modbus fridge, its gateway, and the REST freezer and incubator.
+4. **Simulators**: the Modbus TCP fridge and the Modbus ASCII freezer with their gateways, and the REST incubator.
 
    ```powershell
    .\start-simulators.cmd
@@ -84,7 +84,11 @@ cd backend; .\mvnw.cmd test
 cd frontend; npm test
 ```
 
-59 automated tests check the password rules, the activation links, the alarm engine, login and roles, and the dashboard calculations. See [docs/tests.md](docs/tests.md).
+```powershell
+.\network\.venv\Scripts\python.exe -m unittest discover -s network\tests
+```
+
+80 automated tests check the password rules, the activation links, the alarm engine, login and roles, the dashboard calculations, and the freezer's Modbus ASCII translation. See [docs/tests.md](docs/tests.md).
 
 ## Documentation
 

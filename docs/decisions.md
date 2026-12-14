@@ -9,15 +9,20 @@ Each decision: the problem, the options, what was chosen, and why.
 - **Choice:** Python simulators that behave like the real machines and can play fault scenarios.
 - **Why:** Free, safe, and every alarm can be shown on demand (door left open, power failure…). The alarm limits still come from the real manuals (decision 7), so the behaviour is realistic.
 
-## 2. Two ways to connect: Modbus and REST
+## 2. Translation: every machine keeps its own interface
 
-- **Problem:** Hospitals have old and new machines. Older equipment often speaks Modbus; newer devices can send HTTP.
-- **Choice:** The fridge speaks Modbus TCP through a gateway; the freezer and the incubator send JSON over HTTP.
-- **Why:** It shows that the system works with both. The gateway turns raw registers (e.g. `41` = 4.1 °C) into named values with units, so the backend only has **one** input format.
+- **Problem:** Real machines don't send clean JSON. Each has its own interface: registers, serial frames, alarm contacts.
+- **Options:** let every machine post JSON (unrealistic); teach the backend every protocol; put a gateway in between.
+- **Choice:** A gateway per interface translates into **one** JSON format with names and units:
+  - fridge: Modbus TCP (our example design);
+  - freezer: **Modbus ASCII**, its real *Remote Serial* port, from the register table in its manual (Appendix D);
+  - incubator: sends JSON itself (its real RS-232 *ThermaLink* format is not in our manual, so it is not modelled yet).
+- **Why:** This translation is the core of the project. The backend stays simple and never needs to know a protocol. A new machine type only needs a new gateway.
+- **Freezer details:** only what the register table has is used. Values the table does not offer (room temperature, battery %, compressor temperature, door timer) were dropped rather than invented; two rules were adapted in `V30`.
 
 ## 3. PostgreSQL, with readings as JSONB
 
-- **Problem:** Each machine sends different values (the incubator has oxygen and humidity, the freezer has a compressor temperature).
+- **Problem:** Each machine sends different values (the incubator has oxygen and humidity, the freezer has its line voltage and alarm settings).
 - **Options:** one column per value; one row per value; one JSON document per reading.
 - **Choice:** One row per reading, the values in a `JSONB` column. Alarms, users and audit data are normal tables.
 - **Why:** A new value needs no database change, and the reading arrives as one unit, as the machine sent it. PostgreSQL can still query inside JSONB.

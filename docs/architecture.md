@@ -6,11 +6,12 @@
 flowchart LR
     subgraph Machines["Machines (simulated)"]
         BBR["Blood fridge BBR-001<br/>Modbus TCP"]
-        ULT["Freezer ULT-001"]
+        ULT["Freezer ULT-001<br/>Modbus ASCII (serial)"]
         NICU["Incubator NICU-001"]
     end
 
-    GW["Modbus gateway<br/>(Python)"]
+    GW["Fridge gateway<br/>(Python)"]
+    GW2["Freezer gateway<br/>(Python)"]
 
     subgraph Backend["Backend: Spring Boot, port 8080"]
         IN["Reading intake<br/>POST /api/v1/machines/{id}/measurements"]
@@ -27,7 +28,8 @@ flowchart LR
 
     BBR -- "Modbus registers + coils" --> GW
     GW -- "HTTP JSON + API key" --> IN
-    ULT -- "HTTP JSON + API key" --> IN
+    ULT -- "ASCII frames :19 03 0530…" --> GW2
+    GW2 -- "HTTP JSON + API key" --> IN
     NICU -- "HTTP JSON + API key" --> IN
     IN --> AE
     AE --> DB
@@ -39,14 +41,15 @@ flowchart LR
     UI -- "login, REST, SSE" --> SEC --> API
 ```
 
-The machines only send data in. People only read and act through the dashboard. The database is the single place where readings, alarms and the audit trail live.
+Each machine speaks its own interface. The gateways **translate** raw registers into named values with units, so the backend only knows one format. The machines only send data in. People only read and act through the dashboard. The database is the single place where readings, alarms and the audit trail live.
 
 ## The parts
 
 | Part | Technology | Job |
 |---|---|---|
 | Simulators | Python 3, `pymodbus` | Behave like the three machines. They send realistic values and can play fault scenarios (door left open, power failure, battery low…). |
-| Modbus gateway | Python 3, `pymodbus` | Reads the fridge's registers every few seconds, turns them into named values with units, and sends them to the backend. |
+| Fridge gateway | Python 3, `pymodbus` | Reads the fridge's Modbus TCP registers every few seconds, turns them into named values with units, and sends them to the backend. |
+| Freezer gateway | Python 3, own Modbus ASCII code (`network/modbus_ascii.py`) | Reads the freezer's registers as listed in its manual (Appendix D), checks each frame's LRC, decodes signed values, tenths and alarm bits, and sends named values. |
 | Backend | Java 17+, Spring Boot 4, Spring Security, JDBC | Receives readings, checks the alarm rules, stores everything, notifies people, serves the dashboard. |
 | Database | PostgreSQL 18, Flyway | Tables and alarm rules, created and updated by numbered migrations (`V1`–`V29`). |
 | Dashboard | React 19, TypeScript, Vite, ECharts | Live cards, trend chart, alarm list, acknowledgement, maintenance mode, users page. |

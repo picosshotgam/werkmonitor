@@ -74,18 +74,19 @@ Thick insulation and several inner doors keep the cold in. A hot room or a dusty
 
 | Signal | Why it matters | Example values | Simulated today |
 |---|---|---|---|
-| **Chamber temperature** | The samples' storage temperature | Setpoint −80 °C, warm alarm about −70 °C (site-specific) | ✅ `chamberTemperature` |
+| **Chamber temperature** | The samples' storage temperature | Setpoint −80 °C, warm alarm about −70 °C (site-specific) | ✅ `chamberTemperature`, whole °C (register `0x500`); the freezer's own alarm settings `warmAlarmSetpoint`, `coldAlarmSetpoint` (`0x538`, `0x53C`) |
 | Setpoint | Detects a wrong setting | −80 °C | ✅ `setpointTemperature` |
-| Room temperature | ULT performance drops sharply in hot rooms | Below about 32 °C | ✅ `ambientTemperature` |
-| Door open / closed **and how long** | Each opening lets warm, moist air in, which also forms ice | Thermo Scientific TSX: door open alarm after **3 min**, high priority | ✅ `doorOpen` and `doorOpenSeconds` (the freezer's own door timer); alarm *Door open too long* after 180 s (`V28`) |
-| Compressor states (stage 1 and 2) | A failing stage shows as constant running or no running | Thermo Scientific TSX: "compressors run continuously" is a troubleshooting symptom (low setpoint, frost, dirty condenser, damaged gasket), not an alarm | ✅ one combined `compressorState`, shown live; no run-time alarm |
-| Compressor temperature (2nd stage sump) | A hot compressor wears out and fails; often a dirty condenser | Thermo Scientific TSX: notification above **94 °C** (default, adjustable 70–98 °C) | ✅ `compressorTemperature` (normal values synthetic); warning *Compressor temperature high* at once (`V26`). Scenario `compressor-hot` |
+| Room temperature | ULT performance drops sharply in hot rooms | Below about 32 °C | ❌ not in the freezer's register table (only an *Extreme Ambient* alarm bit) |
+| Mains voltage | Low or wrong voltage stresses the compressor | — | ✅ `lineVoltage` (register `0x4F8`) |
+| Door open / closed **and how long** | Each opening lets warm, moist air in, which also forms ice | Thermo Scientific TSX: door open alarm after **3 min**, high priority | ✅ `doorOpen` (register `0x670` b9); alarm *Door open too long* after 180 s (`V28`, on the door state since `V30`). The register table has no door timer. |
+| Compressor states (stage 1 and 2) | A failing stage shows as constant running or no running | Thermo Scientific TSX: "compressors run continuously" is a troubleshooting symptom (low setpoint, frost, dirty condenser, damaged gasket), not an alarm | ❌ not in the register table; no run-time alarm |
+| Compressor temperature (2nd stage sump) | A hot compressor wears out and fails; often a dirty condenser | Thermo Scientific TSX: notification above **94 °C** (default, adjustable 70–98 °C) | ✅ the freezer's own verdict `compressorHealth` (alarm bit b7 *Health of compressor (sump temp)*); warning *Compressor health* at once (`V30`, replaces the `V26` temperature rule: the register table has no sump temperature). Scenario `compressor-hot` |
 | Condenser filter warning | A dirty filter lets the condenser run hot; an early warning, days before the chamber warms | Thermo Scientific TSX: *Clean Filter* notification; clean the filters every 2–3 months, the condenser every 6 months | ✅ `filterStatus` (`OK` / `CLEAN_FILTER`); warning *Clean filter* at once (`V25`). Scenario `dirty-filter` |
-| Mains power / alarm battery | Power cut means warming starts | TSX: *Power Failure Alarm*, high priority; *System Battery Low* is a notification the freezer decides itself (no percentage) | ✅ `powerSource`, `backupBatteryLevel`, `batteryStatus`; *Mains power lost* at once (`V28`); no battery-percentage alarm (switched off in `V28`); *Battery low* WARNING at once when the freezer reports it (`V29`) |
-| Alarm battery voltage and replacement date | The display shows e.g. 13.2 VDC and "replace in 12 months"; a worn battery fails exactly when it is needed | Replace every 2–3 years | ✅ `backupBatteryVoltage`, `batteryReplaceDue` |
+| Mains power / alarm battery | Power cut means warming starts | TSX: *Power Failure Alarm*, high priority; *System Battery Low* is a notification the freezer decides itself (no percentage) | ✅ `powerSource` (`0x66F` b1), `batteryStatus` (`0x514` b5); *Mains power lost* at once (`V28`); *Battery low* WARNING at once (`V29`) |
+| Alarm battery voltage and replacement date | The display shows e.g. 13.2 VDC and "replace in 12 months"; a worn battery fails exactly when it is needed | Replace every 2–3 years | ❌ not in the register table |
 | Min/max since reset and over 24 h, door-opening count | The "Excursions" and "Door openings" counters on the freezer's own status screen | — | ✅ derived from stored readings (see [Counters](#counters-and-the-live-door-indicator)) |
 | Backup cooling (CO₂ / LN₂) status and level | Only if fitted; it decides how long samples survive an outage | — | ❌ |
-| Device alarm / fault code, probe fault | The freezer's own alarms | — | ✅ `deviceFault` (demo codes); critical alarm *Device fault* (migration `V13`); `COMPRESSOR_FAULT` in the simulator |
+| Device alarm / fault code, probe fault | The freezer's own alarms | — | ✅ `deviceFault`: `CONTROL_PROBE_FAIL` (b4) or `REFRIGERATION_SYSTEM_FAILURE` (b15); critical alarm *Device fault* (migration `V13`) |
 
 ---
 

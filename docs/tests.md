@@ -10,11 +10,15 @@ cd backend; .\mvnw.cmd test
 cd frontend; npm test
 ```
 
+```powershell
+.\network\.venv\Scripts\python.exe -m unittest discover -s network\tests
+```
+
 No database or running server is needed: the tests replace the database with stand-ins (Mockito mocks).
 
 ## Result
 
-**59 tests, all passing** (14 December 2026).
+**80 tests, all passing** (14 December 2026).
 
 | Test file | Tests | What it checks |
 |---|---:|---|
@@ -23,9 +27,11 @@ No database or running server is needed: the tests replace the database with sta
 | `backend/…/incident/application/IncidentDetectionServiceTest.java` | 16 | Alarm engine |
 | `backend/…/security/LoginAndRolesTest.java` | 16 | Login and roles |
 | `frontend/src/utils/metrics.test.ts` | 14 | Dashboard calculations and texts |
-| **Total** | **59** | |
+| `network/tests/test_modbus_ascii.py` | 13 | Freezer Modbus ASCII frames |
+| `network/tests/test_freezer_gateway.py` | 8 | Freezer translation and simulated port |
+| **Total** | **80** | |
 
-Tools: JUnit 5, AssertJ, Mockito and Spring MockMvc in the backend; Vitest in the dashboard.
+Tools: JUnit 5, AssertJ, Mockito and Spring MockMvc in the backend; Vitest in the dashboard; Python `unittest` for the gateways.
 
 ## What each test file checks
 
@@ -61,6 +67,19 @@ With the real security configuration, without a database:
 - **Outside the limit:** 5.6 °C is out, 5.5 °C is in; 1.9 °C is too cold; a missing reading is never an alarm; *battery* is an alarm, *mains* is not.
 - **Texts the nurse reads:** `> 5,5 °C`, `> 1,5 °C above setpoint`, `air mode only`, `+1,6 °C from setpoint`, `Power Source: Battery`.
 
+### Freezer Modbus ASCII frames (13)
+
+Built from the examples printed in the freezer manual (Appendix D):
+
+- **Requests:** six request frames from the manual are rebuilt exactly, check sum included (e.g. `:190305300002AD`).
+- **Data:** the setpoints `FFFFFCE0` → −80.0 °C, `FFFFFD44` → −70.0 °C, `FFFFFC7C` → −90.0 °C; the display temperature in whole degrees (−78 °C); product ID 123456; line voltage 228 V.
+- **Mistakes in the manual:** its 2-register answers have a wrong check sum, and its 1-register answer is one byte short. The tests prove both, and that the gateway refuses such frames.
+- **Broken frames:** a changed character, a missing `:`, bad hex, an answer from another device, an error answer — all refused.
+
+### Freezer translation and simulated port (8)
+
+Each register becomes the right named value: −80.0 °C setpoint, 228 V, door from `0x670` b9, power from `0x66F` b1, battery low b5, clean filter b12, compressor health b7, device faults b4 and b15. The freezer's own 3-minute door alarm bit (b3) is **not** taken as "door open". The simulated port answers every register the gateway reads, refuses unknown addresses with error code 2, ignores other devices, and reports 0 V during a power failure.
+
 ## Do the tests really find bugs?
 
 A test that never fails is worthless. So each test file was checked by breaking the code on purpose:
@@ -70,6 +89,7 @@ A test that never fails is worthless. So each test file was checked by breaking 
 | Alarm engine: alarm at **≥** 5.5 °C instead of **>** 5.5 °C | 2 |
 | Dashboard: low limit calculated as base **−** limit instead of **+** | 3 |
 | Security: a nurse allowed to open the Users page | 2 |
+| Freezer: check sum calculated as sum instead of minus sum | 9 |
 
 After each check the code was restored and all tests passed again.
 
@@ -80,9 +100,9 @@ Besides the automated tests, every alarm was tested end to end with the simulato
 | Scenario | Expected | Seen |
 |---|---|---|
 | `door-left-open` (fridge) | *Door open too long* after 180 s | opened after 181 s |
-| `door-left-open` (freezer) | after 180 s | opened after 182 s |
+| `door-left-open` (freezer, Modbus ASCII) | after 180 s | opened after 181 s |
 | `oxygen-drop` (incubator) | more than 3 % below setpoint | opened at −3.1 %, resolved afterwards |
-| `compressor-hot` (freezer) | above 94 °C | opened at 94.3 °C |
+| `compressor-hot` (freezer, Modbus ASCII) | *Compressor health* at once | opened at once, resolved after 45 s |
 | `battery-low` (fridge and freezer) | *Battery low* at once | both opened at once and resolved after 45 s |
 
 ## Not tested automatically
@@ -91,5 +111,5 @@ Besides the automated tests, every alarm was tested end to end with the simulato
 |---|---|
 | Database migrations and SQL | Needs a real PostgreSQL in the test (e.g. Testcontainers with Docker). Checked by starting the backend, which runs every migration. |
 | Notification worker and no-data monitor | Time-based background jobs; checked in the test runs above. |
-| Simulators | Test tools themselves. |
+| Simulators | Test tools themselves (the freezer's simulated port is tested, see above). |
 | Dashboard screens | Checked by hand in the browser. |
