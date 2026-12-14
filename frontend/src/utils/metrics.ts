@@ -14,6 +14,7 @@ const PRIMARY_TEMPERATURE_KEYS = ['internalTemperature', 'chamberTemperature', '
 const METRIC_ORDER = [
   ...PRIMARY_TEMPERATURE_KEYS,
   'skinTemperature',
+  'skinProbe',
   'relativeHumidity',
   'oxygenConcentration',
   'heaterOutputPercent',
@@ -23,6 +24,8 @@ const METRIC_ORDER = [
   'compressorTemperature',
   'lineVoltage',
   'controlMode',
+  'bedMode',
+  'fanSpeed',
   'setpointTemperature',
   'humiditySetpoint',
   'oxygenSetpoint',
@@ -36,6 +39,7 @@ const METRIC_ORDER = [
   'filterStatus',
   'compressorHealth',
   'powerSource',
+  'incubatorAlarms',
   'deviceFault',
 ]
 
