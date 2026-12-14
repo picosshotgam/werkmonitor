@@ -27,9 +27,9 @@ if errorlevel 1 exit /b 1
 
 echo Starting the backend and dashboard in separate windows...
 start "WerkMonitor Backend" /D "%PROJECT_ROOT%backend" cmd.exe /k "mvnw.cmd spring-boot:run"
-start "WerkMonitor Dashboard" /D "%PROJECT_ROOT%frontend" cmd.exe /k "npm run dev"
+start "WerkMonitor Dashboard" /D "%PROJECT_ROOT%frontend" cmd.exe /k "npm run dev -- --port 5180"
 
 echo.
-echo When Vite is ready, open http://localhost:5173
+echo When Vite is ready, open http://localhost:5180
 echo Keep the backend and dashboard windows open while using WerkMonitor.
 endlocal

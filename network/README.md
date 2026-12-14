@@ -2,7 +2,7 @@
 
 This demo uses three simulated hospital-equipment categories and synthetic data only. The blood refrigerator uses Modbus TCP through the Python edge gateway. The ultra-low temperature freezer and neonatal incubator post equipment-only values to the same Spring Boot measurement API over local HTTP. No hospital equipment or patient data is used.
 
-Migration V3 seeds `BBR-001` (blood refrigerator), `ULT-001` (ultra-low temperature freezer), and `NICU-001` (neonatal incubator) with clearly labeled demo-only temperature rules. Migration V4 adds a demo backup-battery rule (below 30 %) for each machine.
+Migration V3 seeds `BBR-001` (blood refrigerator), `ULT-001` (ultra-low temperature freezer), and `NICU-001` (neonatal incubator). Their alarm rules now use the limits from the manufacturer manuals (migrations V22–V29, see [docs/machines/README.md](../docs/machines/README.md) and [docs/sources.md](../docs/sources.md)). The early demo battery rule (below 30 %, V4) is switched off: the manuals give no percentage, so the machines report *battery low* themselves (V29).
 
 ## Simulated register map
 
@@ -18,8 +18,9 @@ Addresses are zero-based, as used by the Modbus client:
 | Coil `00001` | `0` | Door open | `1` means open | `doorStatus` (`OPEN`/`CLOSED`) |
 | Coil `00002` | `1` | Compressor running | `1` means running | `compressorState` (`RUNNING`/`IDLE`) |
 | Coil `00003` | `2` | Mains power present | `0` means running on the backup battery | `powerSource` (`MAINS`/`BATTERY`) |
+| Coil `00004` | `3` | Battery low indicator | `1` means the fridge reports its alarm battery low | `batteryStatus` (`LOW`/`OK`) |
 
-The simulator listens on `127.0.0.1:15020` and uses device ID `1`. It changes temperature gradually, cycles the compressor, and opens the door briefly once per minute.
+The simulator listens on `127.0.0.1:15020` and uses device ID `1`. It changes temperature gradually, cycles the compressor, and opens the door for 10 seconds once per minute.
 
 ## Run it
 
@@ -59,21 +60,36 @@ It sends synthetic freezer and incubator readings every two seconds. Both report
 .\network\.venv\Scripts\python.exe network\simulator\rest_equipment_simulator.py --scenario temperature-excursion
 ```
 
-The excursion runs for 45 seconds of each 120-second cycle. `--scenario door-left-open` changes only the doors: it leaves the freezer door and the incubator access door open for 75 seconds of each 120-second cycle; the chamber warms slightly and the demo *Door open too long* rules (more than 60 s, migrations V9 and V11) open an alarm. `--scenario device-fault` reports a compressor fault on the freezer (it stops cooling) and a fan fault on the incubator for 45 seconds of each 120-second cycle; the *Device fault* rules (migration V13) open critical alarms. `--scenario power-failure` instead cuts mains power for 45 seconds of each 120-second cycle: the units switch to their backup battery, which drains below the 30 % demo limit, and the temperatures drift toward room temperature. The backend evaluates the seeded demo rules and publishes each stored reading over its SSE endpoint, so the dashboard updates without periodic polling.
+The scenarios are listed in [Scenarios](#scenarios) below. The backend checks every reading against the machine's rules and publishes each stored reading over its SSE endpoint, so the dashboard updates without polling.
 
 The Modbus simulator and gateway bind/use loopback for local development. The two REST simulators send over local HTTP. A real deployment needs device-specific register maps or protocol adapters, authenticated HTTPS to the backend, and an offline queue before it is used beyond this demo.
 
-## Demonstrate incident detection
+## Scenarios
 
-The backend has demo-only temperature rules for all three machines. These values are simulation configuration, not approved hospital alarm limits.
+Start a simulator with `--scenario <name>` to show an alarm. Each event repeats: most last 45 s of every 120 s; the door scenario leaves the door open 200 s of every 300 s, longer than the 3-minute door alarm of the TSX manuals.
 
-To create and resolve a warm-temperature incident, start the simulator with this option instead of the default command above:
+| Scenario | Simulator | What happens | Alarm |
+|---|---|---|---|
+| `normal` | both | normal readings (default) | none |
+| `warm-excursion` | Modbus fridge | the fridge warms to about 6 °C | *High temperature* (> 5.5 °C) |
+| `temperature-excursion` | REST | the freezer warms, the incubator air or skin temperature leaves the setpoint | freezer warm alarm, incubator high/low air or baby hot/cold |
+| `door-left-open` | both | doors stay open 200 s of every 300 s | *Door open too long* after 180 s |
+| `power-failure` | both | mains power lost, the machines run on battery | *Mains power lost* (critical) at once |
+| `device-fault` | both | fridge probe fault, freezer compressor fault, incubator fan fault | *Device fault* (critical) |
+| `battery-low` | both | the fridge and freezer report their alarm battery low | *Battery low* (warning) at once |
+| `humidifier-empty` | REST | the incubator humidifier runs out of water | humidifier alarm |
+| `air-probe-failure` | REST | the incubator air probe is disconnected | *Device fault* |
+| `oxygen-drop` | REST | incubator oxygen falls below its setpoint | *Oxygen off setpoint* (more than 3 %) |
+| `dirty-filter` | REST | the freezer reports a dirty condenser filter | *Clean filter* (warning) |
+| `compressor-hot` | REST | the freezer compressor runs above 94 °C | *Compressor temperature high* (warning) |
+
+Example:
 
 ```powershell
 .\network\.venv\Scripts\python.exe network\simulator\modbus_machine_simulator.py --scenario warm-excursion
 ```
 
-The scenario repeats a 120-second cycle: a 45-second warm excursion followed by 75 seconds of normal readings. `--scenario door-left-open` leaves the fridge door open for the first 75 seconds of each 120-second cycle; the compressor keeps running but the cabinet warms, and the *Door open too long* rule (60 s, migration V11) opens an alarm. `--scenario device-fault` reports a temperature probe fault for 45 seconds of each 120-second cycle: the temperature value freezes at its last reading and looks normal, and only the fault code shows the problem; the *Device fault* rule (migration V13) opens a critical alarm. `--scenario power-failure` simulates a mains outage on the same cycle: the compressor stops, the cabinet warms above the demo limit, and the backup battery drains below 30 % before recovering. The gateway forwards each reading; the backend opens an incident once the reading has stayed above the configured limit for the rule's alarm delay (10 s in the demo), and resolves it once readings have stayed back in range, past the rule's dead band, for the clear delay. The outage lasts 45 seconds so that the delayed alarms still open; the times are compressed (a real outage would take tens of minutes to warm a fridge). The dashboard receives measurement and incident count updates over SSE. The default `normal` scenario is unchanged.
+The backend opens an alarm once the value has stayed outside the limit for the rule's alarm delay, and closes it once the value has stayed back in range, past the dead band, for the clear delay. The events are compressed in time: a real power cut takes tens of minutes to warm a fridge.
 
 ## API key
 
