@@ -17,11 +17,14 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo Starting the Modbus simulator, gateway, and REST simulator...
+echo Starting the fridge (Modbus TCP) and freezer (Modbus ASCII) simulators with their gateways, and the incubator (REST)...
 start "WerkMonitor Modbus Simulator" /D "%PROJECT_ROOT%" cmd.exe /k ""%PYTHON%" "%PROJECT_ROOT%network\simulator\modbus_machine_simulator.py""
 timeout /t 2 /nobreak >nul
 start "WerkMonitor Modbus Gateway" /D "%PROJECT_ROOT%" cmd.exe /k ""%PYTHON%" "%PROJECT_ROOT%network\gateway\modbus_edge_gateway.py""
+start "WerkMonitor Freezer Simulator" /D "%PROJECT_ROOT%" cmd.exe /k ""%PYTHON%" "%PROJECT_ROOT%network\simulator\freezer_modbus_ascii_simulator.py""
+timeout /t 2 /nobreak >nul
+start "WerkMonitor Freezer Gateway" /D "%PROJECT_ROOT%" cmd.exe /k ""%PYTHON%" "%PROJECT_ROOT%network\gateway\freezer_modbus_ascii_gateway.py""
 start "WerkMonitor REST Simulator" /D "%PROJECT_ROOT%" cmd.exe /k ""%PYTHON%" "%PROJECT_ROOT%network\simulator\rest_equipment_simulator.py""
 
-echo Three simulator windows were opened. Start the database and backend first.
+echo Five simulator windows were opened. Start the database and backend first.
 endlocal

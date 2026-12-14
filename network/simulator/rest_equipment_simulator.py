@@ -1,4 +1,6 @@
-"""Synthetic REST simulator for a ULT freezer and neonatal incubator.
+"""Synthetic REST simulator for the neonatal incubator.
+
+The freezer has its own simulator on its real interface (Modbus ASCII, freezer_modbus_ascii_simulator.py).
 
 Only equipment environment and operating-state values are generated. No patient data is used.
 """
@@ -25,16 +27,9 @@ API_KEY = os.environ.get("WERKMONITOR_API_KEY", "local-dev-only-intake-key")
 CYCLE_SECONDS = 120.0
 EVENT_SECONDS = 45.0
 
-FREEZER_SETPOINT_C = -80.0
-# In the door-left-open scenario the freezer door and incubator access door stay open this long per cycle.
+# In the door-left-open scenario the incubator access door stays open 200 s of every 300 s.
 DOOR_LEFT_OPEN_SECONDS = 200.0
-# ... of every 300 s: longer than the 3-minute door alarm of the TSX freezer manual.
 DOOR_CYCLE_SECONDS = 300.0
-# Backup battery: about 13.2 V fully charged, 11.8 V empty (a 12 V alarm battery).
-BATTERY_FULL_VOLTS = 13.2
-BATTERY_EMPTY_VOLTS = 11.8
-# Date the backup battery is due for replacement, as the freezer's own display reports it.
-BATTERY_REPLACE_DUE = "2027-12-01"
 # The incubator controls either on air temperature (air mode) or on a skin probe (skin mode);
 # the set temperature means the air or the skin target, as on the incubator's own display.
 INCUBATOR_SETPOINT_C = {"air": 36.8, "skin": 36.5}
@@ -50,27 +45,21 @@ RESERVOIR_DRY_AFTER_SECONDS = 15.0
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Simulate two hospital equipment types over REST.")
+    parser = argparse.ArgumentParser(description="Simulate the neonatal incubator over REST.")
     parser.add_argument("--backend-url", default="http://127.0.0.1:8080")
     parser.add_argument("--interval-seconds", type=float, default=2.0)
     parser.add_argument(
         "--scenario",
         choices=(
             "normal", "temperature-excursion", "power-failure", "door-left-open", "device-fault",
-            "humidifier-empty", "air-probe-failure", "oxygen-drop", "dirty-filter",
-            "compressor-hot", "battery-low",
+            "humidifier-empty", "air-probe-failure", "oxygen-drop",
         ),
         default="normal",
         help=(
-            "Normal operation, a repeating demo temperature excursion, a repeating mains power failure, "
-            "the freezer door and incubator access door left open for 200 s of every 300 s, "
-            "a device fault (freezer compressor, incubator fan) for 45 s of every 120 s, "
-            "the incubator humidifier running out of water for 45 s of every 120 s, "
-            "the incubator air probe disconnected for 45 s of every 120 s, "
-            "the incubator oxygen falling below its setpoint for 45 s of every 120 s, "
-            "the freezer reporting a dirty condenser filter for 45 s of every 120 s, "
-            "the freezer compressor running hot for 45 s of every 120 s, "
-            "or the freezer reporting its alarm battery low for 45 s of every 120 s."
+            "Normal operation, a repeating temperature excursion, a repeating mains power failure, "
+            "the access door left open for 200 s of every 300 s, a fan fault, the humidifier running "
+            "out of water, the air probe disconnected, or oxygen falling below its setpoint "
+            "(events last 45 s of every 120 s)."
         ),
     )
     parser.add_argument(
@@ -98,79 +87,6 @@ def update_battery(state: MachineState, mains_power: bool, interval: float) -> N
 
 def power_label(mains_power: bool) -> str:
     return "MAINS" if mains_power else "BATTERY"
-
-
-def freezer_door_open(elapsed: float, scenario: str) -> bool:
-    """Short routine openings (5 s a minute); in door-left-open, also one long opening per cycle."""
-    if scenario == "door-left-open" and elapsed % DOOR_CYCLE_SECONDS < DOOR_LEFT_OPEN_SECONDS:
-        return True
-    return 18 <= elapsed % 60 < 23
-
-
-def freezer_reading(state: MachineState, elapsed: float, interval: float, scenario: str, in_event: bool) -> dict:
-    mains_power = not (scenario == "power-failure" and in_event)
-    update_battery(state, mains_power, interval)
-    ambient_c = 22.5 + math.sin(elapsed / 110) * 0.7 + random.uniform(-0.1, 0.1)
-
-    # Door timer, like the "last open" value on the freezer's own display.
-    door_open = freezer_door_open(elapsed, scenario)
-    if door_open:
-        state.extra.setdefault("door_open_since", elapsed)
-        door_open_seconds = elapsed - state.extra["door_open_since"]
-    else:
-        state.extra.pop("door_open_since", None)
-        door_open_seconds = 0.0
-
-    # The unit's own fault code, as its display would show it. A failed compressor stops cooling.
-    device_fault = "COMPRESSOR_FAULT" if scenario == "device-fault" and in_event else "NONE"
-
-    if scenario == "temperature-excursion" and in_event:
-        compressor_running = True
-        state.temperature_c = -67.0
-    elif not mains_power or device_fault != "NONE":
-        compressor_running = False
-        state.temperature_c += (ambient_c - state.temperature_c) * 0.0012 * interval
-    elif door_open:
-        # Warm room air flows in while the door is open; the compressor runs flat out.
-        compressor_running = True
-        state.temperature_c += (ambient_c - state.temperature_c) * 0.0008 * interval
-    else:
-        target_c = FREEZER_SETPOINT_C + math.sin(elapsed / 38) * 0.25
-        state.temperature_c += (target_c - state.temperature_c) * min(1.0, 0.2 * interval)
-        compressor_running = 10 <= elapsed % 50 < 40 or state.temperature_c > FREEZER_SETPOINT_C + 1
-
-    # Second-stage compressor sump temperature. The TSX manual gives only the alarm setpoint (94 °C);
-    # the normal values here are synthetic. In compressor-hot it climbs past 94 °C (e.g. dirty condenser).
-    sump_c = state.extra.setdefault("sump_c", 75.0)
-    if scenario == "compressor-hot" and in_event:
-        sump_target_c = 97.0
-    elif compressor_running:
-        sump_target_c = 78.0 + math.sin(elapsed / 45) * 2
-    else:
-        sump_target_c = 68.0
-    sump_c += (sump_target_c - sump_c) * min(1.0, 0.08 * interval)
-    state.extra["sump_c"] = sump_c
-
-    battery_volts = BATTERY_EMPTY_VOLTS + (BATTERY_FULL_VOLTS - BATTERY_EMPTY_VOLTS) * state.battery_percent / 100
-
-    return {
-        "chamberTemperature": {"value": round(state.temperature_c + random.uniform(-0.08, 0.08), 2), "unit": "°C"},
-        "setpointTemperature": {"value": FREEZER_SETPOINT_C, "unit": "°C"},
-        "ambientTemperature": {"value": round(ambient_c, 1), "unit": "°C"},
-        "backupBatteryLevel": {"value": round(state.battery_percent), "unit": "%"},
-        "backupBatteryVoltage": {"value": round(battery_volts, 1), "unit": "V"},
-        "batteryReplaceDue": {"value": BATTERY_REPLACE_DUE},
-        # The freezer decides itself when its battery is low (TSX manual p. 47, "System Battery Low").
-        "batteryStatus": {"value": "LOW" if scenario == "battery-low" and in_event else "OK"},
-        "doorOpen": {"value": door_open},
-        "doorOpenSeconds": {"value": round(door_open_seconds), "unit": "s"},
-        "compressorState": {"value": "RUNNING" if compressor_running else "IDLE"},
-        "compressorTemperature": {"value": round(sump_c, 1), "unit": "°C"},
-        # OK or CLEAN_FILTER, as the freezer reports it (Thermo Scientific TSX: "Clean Filter" notification).
-        "filterStatus": {"value": "CLEAN_FILTER" if scenario == "dirty-filter" and in_event else "OK"},
-        "powerSource": {"value": power_label(mains_power)},
-        "deviceFault": {"value": device_fault},
-    }
 
 
 def incubator_door_open(elapsed: float, scenario: str) -> bool:
@@ -297,14 +213,11 @@ def main() -> None:
 
     started_at = time.monotonic()
     start_sequence = int(time.time() * 1000)
-    sequences = {"ULT-001": start_sequence, "NICU-001": start_sequence}
-    states = {
-        "ULT-001": MachineState(temperature_c=FREEZER_SETPOINT_C),
-        "NICU-001": MachineState(temperature_c=INCUBATOR_SETPOINT_C[args.incubator_mode]),
-    }
-    builders = {"ULT-001": freezer_reading, "NICU-001": partial(incubator_reading, mode=args.incubator_mode)}
+    sequences = {"NICU-001": start_sequence}
+    states = {"NICU-001": MachineState(temperature_c=INCUBATOR_SETPOINT_C[args.incubator_mode])}
+    builders = {"NICU-001": partial(incubator_reading, mode=args.incubator_mode)}
     print(
-        f"Sending synthetic ULT freezer and neonatal incubator readings (scenario: {args.scenario}, incubator mode: {args.incubator_mode}). "
+        f"Sending synthetic neonatal incubator readings (scenario: {args.scenario}, incubator mode: {args.incubator_mode}). "
         "Press Ctrl+C to stop.",
         flush=True,
     )
