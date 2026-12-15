@@ -10,6 +10,8 @@ WerkMonitor watches three kinds of hospital equipment and raises an alarm when s
 
 Each machine speaks its own interface; the gateways **translate** it into one clean JSON format for the backend. The machines are **simulated**. All alarm limits come from the real manufacturer manuals (Thermo Scientific TSX, GE Giraffe OmniBed); every number and page is listed in [docs/sources.md](docs/sources.md). No patient data is stored.
 
+**→ Read the [project documentation](docs/project-documentation.md)** (diagrams, screenshots and how the translation works).
+
 ## What it does
 
 - Stores every reading and shows it live on a dashboard (cards, trend chart, machine status).
@@ -100,5 +102,5 @@ cd frontend; npm test
 | [docs/security/README.md](docs/security/README.md) | Login, roles, no-data alarm, maintenance mode |
 | [docs/tests.md](docs/tests.md) | Automated tests and results |
 | [docs/sources.md](docs/sources.md) | Every source, with page numbers |
-| [docs/ihk-report.md](docs/ihk-report.md) | Project report (IHK structure) |
+| [docs/project-documentation.md](docs/project-documentation.md) | **Project documentation** with diagrams and screenshots |
 | [network/README.md](network/README.md) | Simulators, scenarios and the Modbus register map |
