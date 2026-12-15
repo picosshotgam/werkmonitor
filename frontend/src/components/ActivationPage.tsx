@@ -59,7 +59,6 @@ export default function ActivationPage({ code, onDone }: ActivationPageProps) {
     <main className="login-page">
       <form className="login-card panel" onSubmit={submit} aria-labelledby="activation-heading">
         <div className="login-brand">
-          <span className="login-logo" aria-hidden="true">W</span>
           <div>
             <h1 id="activation-heading">Choose your password</h1>
             <p>{account ? `${account.displayName} (${account.username})` : 'WerkMonitor'}</p>

@@ -63,7 +63,6 @@ export default function Sidebar({
         href="#overview"
         onClick={(event) => { event.preventDefault(); onViewChange('overview') }}
       >
-        <span className="brand-mark" aria-hidden="true">W</span>
         <span>WerkMonitor</span>
       </a>
 

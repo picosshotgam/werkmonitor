@@ -34,7 +34,6 @@ export default function LoginPage({ onLogin, notice }: LoginPageProps) {
     <main className="login-page">
       <form className="login-card panel" onSubmit={submit} aria-labelledby="login-heading">
         <div className="login-brand">
-          <span className="login-logo" aria-hidden="true">W</span>
           <div>
             <h1 id="login-heading">WerkMonitor</h1>
             <p>Equipment monitoring</p>
