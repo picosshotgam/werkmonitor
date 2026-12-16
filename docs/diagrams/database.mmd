@@ -1,0 +1,46 @@
+erDiagram
+    EQUIPMENT ||--o{ MEASUREMENT_BATCHES : "sends"
+    EQUIPMENT ||--o{ INCIDENT_RULES : "has"
+    EQUIPMENT ||--o{ MAINTENANCE_WINDOWS : "can be in"
+    INCIDENT_RULES ||--o{ INCIDENTS : "opens"
+    INCIDENTS ||--o{ INCIDENT_EVENTS : "history"
+
+    EQUIPMENT {
+        text machine_id PK
+        text display_name
+        text equipment_type
+    }
+    MEASUREMENT_BATCHES {
+        uuid id PK
+        text machine_id FK
+        bigint sequence_number
+        jsonb measurements
+    }
+    INCIDENT_RULES {
+        uuid id PK
+        text machine_id FK
+        text metric_key
+        text comparison_operator
+        numeric threshold_value
+        int alarm_delay_seconds
+        numeric deadband
+    }
+    INCIDENTS {
+        uuid id PK
+        uuid rule_id FK
+        text status
+        numeric peak_value
+        timestamp acknowledged_at
+    }
+    INCIDENT_EVENTS {
+        uuid id PK
+        uuid incident_id FK
+        text event_type
+        text actor
+    }
+    MAINTENANCE_WINDOWS {
+        uuid id PK
+        text machine_id FK
+        text reason
+        timestamp ends_at
+    }

@@ -1,0 +1,5 @@
+flowchart LR
+    A["Blood fridge<br/>registers + coils"] -.-> X{{"Three different<br/>data formats"}}
+    B["Freezer<br/>hex frames + checksum"] -.-> X
+    C["Incubator<br/>comma-separated text line"] -.-> X
+    X -.-> D["One system that<br/>understands all of them"]

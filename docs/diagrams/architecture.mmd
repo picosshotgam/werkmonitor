@@ -1,0 +1,21 @@
+flowchart LR
+    subgraph M["Machines (simulated)"]
+        F["Blood fridge"]
+        Z["Freezer"]
+        I["Incubator"]
+    end
+
+    subgraph G["Translation layer (Python)"]
+        GF["Fridge gateway"]
+        GZ["Freezer gateway"]
+        GI["Incubator gateway"]
+    end
+
+    F -- "Modbus TCP" --> GF
+    Z -- "Modbus ASCII" --> GZ
+    I -- "RS-232 text line" --> GI
+
+    GF & GZ & GI -- "one JSON format<br/>+ API key" --> B["Backend<br/>Spring Boot"]
+    B <--> DB[("PostgreSQL")]
+    B -- "live stream (SSE)" --> D["Dashboard<br/>React"]
+    B -- "alerts" --> P["Staff on duty"]

@@ -1,0 +1,8 @@
+flowchart LR
+    L["HYB_1.42, 36.4, OPEN, 36.8, …"]
+    L --> A["36.4 (probe 1) → skinTemperature"]
+    L --> C["36.8 (air) → airTemperature"]
+    L --> D["N (mode) → controlMode: AIR"]
+    L --> E["30, 30 → oxygenSetpoint,<br/>oxygenConcentration"]
+    L --> Y["alarm codes → incubatorAlarms"]
+    L --> X["000, 000 → SpO2 and pulse<br/>dropped: patient data"]

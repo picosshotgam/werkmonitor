@@ -1,0 +1,16 @@
+stateDiagram-v2
+    direction TB
+    [*] --> Normal
+    Normal --> Waiting: value outside limit
+    Waiting --> Normal: back in time
+    Waiting --> Active: still outside<br/>after alarm delay
+    Active --> Clearing: back inside,<br/>past dead band
+    Clearing --> Active: outside again
+    Clearing --> Resolved: normal for<br/>the clear delay
+    Resolved --> [*]
+
+    note left of Active
+        Staff are notified.
+        Not acknowledged in time:
+        escalated to the next level.
+    end note

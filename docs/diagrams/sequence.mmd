@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant M as Machine
+    participant G as Gateway
+    participant B as Backend
+    participant DB as Database
+    participant D as Dashboard
+
+    G->>M: ask for data (or listen)
+    M-->>G: raw data (registers / frame / text line)
+    G->>G: check and translate
+    G->>B: POST JSON + API key
+    B->>B: check every alarm rule
+    B->>DB: store reading (+ open or close alarm)
+    B-->>D: live update
+    D->>D: card turns orange / red

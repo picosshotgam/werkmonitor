@@ -2,9 +2,9 @@
 
 **Monitoring hospital equipment by translating each machine's own data interface**
 
-Portfolio project · structured like a German IHK project report · December 2026
+![Screenshot 1: overview with a live alarm](images/overview.png)
 
-![Overview with a live alarm](images/overview.png)
+*Screenshot 1: overview with a live alarm*
 
 ---
 
@@ -17,6 +17,7 @@ Portfolio project · structured like a German IHK project report · December 202
 5. [Implementation: the translation layer](#5-implementation-the-translation-layer)
 6. [Quality assurance](#6-quality-assurance)
 7. [Result and outlook](#7-result-and-outlook)
+8. [Sources: manufacturer documentation](#8-sources-manufacturer-documentation)
 
 ---
 
@@ -76,15 +77,11 @@ The machines are **simulated**, but their simulators speak exactly the formats d
 
 ### 3.1 The core problem
 
-```mermaid
-flowchart LR
-    A["Fridge<br/>registers + coils"] -.-> X{{"Three different<br/>languages"}}
-    B["Freezer<br/>hex frames"] -.-> X
-    C["Incubator<br/>text line"] -.-> X
-    X -.-> D["One system that<br/>understands all of them"]
-```
+![Figure 1: Context diagram](diagrams/1-context.png)
 
-Each machine speaks a different "language". The backend must not need to know any of them, so a **translation layer** sits in between.
+*Figure 1: Context diagram: three machines, three data formats*
+
+Each machine speaks a different data format. The backend must not need to know any of them, so a **translation layer** sits in between.
 
 ### 3.2 Requirements
 
@@ -100,18 +97,11 @@ Each machine speaks a different "language". The backend must not need to know an
 
 ### 3.3 Who uses the system
 
-Each role can do everything the role before it can, plus more:
+Each role can do everything the role above it can, plus more (the hollow arrows mean "is a kind of").
 
-```mermaid
-flowchart LR
-    V["👁 <b>Viewer</b><br/>ward display<br/><br/>sees machines,<br/>values and alarms"]
-    N["👩‍⚕️ <b>Nurse</b>"]
-    T["🔧 <b>Technician</b>"]
-    A["🔑 <b>Admin</b>"]
-    V -- "+ acknowledge alarms" --> N
-    N -- "+ maintenance mode<br/>+ reset counters" --> T
-    T -- "+ manage users<br/>and roles" --> A
-```
+![Figure 2: UML use case diagram](diagrams/2-use-case.png)
+
+*Figure 2: UML use case diagram*
 
 ---
 
@@ -119,29 +109,9 @@ flowchart LR
 
 ### 4.1 Architecture
 
-```mermaid
-flowchart LR
-    subgraph M["Machines (simulated)"]
-        F["🧊 Blood fridge"]
-        Z["❄️ Freezer"]
-        I["👶 Incubator"]
-    end
+![Figure 3: Component diagram](diagrams/3-architecture.png)
 
-    subgraph G["Translation layer (Python)"]
-        GF["Fridge gateway"]
-        GZ["Freezer gateway"]
-        GI["Incubator gateway"]
-    end
-
-    F -- "Modbus TCP" --> GF
-    Z -- "Modbus ASCII" --> GZ
-    I -- "RS-232 text" --> GI
-
-    GF & GZ & GI -- "one JSON format<br/>+ API key" --> B["Backend<br/>Spring Boot"]
-    B <--> DB[("PostgreSQL")]
-    B -- "live stream" --> D["Dashboard<br/>React"]
-    B -- "alerts" --> P["Staff on duty"]
-```
+*Figure 3: Component diagram (system architecture)*
 
 **Key idea:** every machine keeps its own interface. A small gateway per interface translates it into **one JSON format** with names and units. The backend never sees a register or a frame. Adding a new machine type only means writing a new gateway.
 
@@ -162,97 +132,44 @@ Whatever the machine sends, the backend receives the same shape:
 
 ### 4.3 The path of one reading
 
-```mermaid
-sequenceDiagram
-    participant M as Machine
-    participant G as Gateway
-    participant B as Backend
-    participant DB as Database
-    participant D as Dashboard
+![Figure 4: UML sequence diagram](diagrams/4-sequence.png)
 
-    G->>M: ask for data (or listen)
-    M-->>G: raw data (registers / frame / text line)
-    G->>G: check and translate
-    G->>B: POST JSON + API key
-    B->>B: check every alarm rule
-    B->>DB: store reading (+ open or close alarm)
-    B-->>D: live update
-    D->>D: card turns orange / red
-```
+*Figure 4: UML sequence diagram: the path of one reading*
 
-### 4.4 The life of an alarm
+### 4.4 Live data: how often and how fast
+
+The system watches the machines **live**, around the clock. A new reading arrives every few seconds:
+
+| Machine | New reading every | Who starts it |
+|---|---|---|
+| Blood fridge | **5 s** | the gateway asks the machine |
+| Freezer | **2 s** | the gateway asks the machine |
+| Incubator | **2 s** | the machine sends its line on its own |
+
+Each reading goes through the same steps, right away:
+
+1. The gateway translates it and sends it to the backend.
+2. The backend stores it and checks every alarm rule at once.
+3. The backend **pushes** it to every open dashboard over one live connection (Server-Sent Events). Nobody has to press reload.
+4. The card, the trend chart and the alarm list update. A new alarm shows a pop-up.
+
+**When data stops:** every 5 seconds the backend checks when each machine last sent data. If nothing came for too long, it opens a **"No data received"** alarm: after **30 s** for the fridge, **12 s** for the freezer and the incubator. A silent machine is treated as a problem, never as "all fine".
+
+**When the connection drops:** the dashboard reconnects on its own and reloads the latest state.
+
+### 4.5 The life of an alarm
 
 Real alarm systems avoid "alarm fatigue": an alarm must not flicker on and off for one bad value. Each rule therefore has an **alarm delay**, a **dead band** and a **clear delay**.
 
-```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> Normal
-    Normal --> Waiting: value outside limit
-    Waiting --> Normal: back in time
-    Waiting --> Active: still outside<br/>after alarm delay
-    Active --> Clearing: back inside,<br/>past dead band
-    Clearing --> Active: outside again
-    Clearing --> Resolved: normal for<br/>the clear delay
-    Resolved --> [*]
+![Figure 5: UML state diagram](diagrams/5-alarm-states.png)
 
-    note right of Active
-        Staff are notified.
-        Not acknowledged in time:
-        escalated to the next level.
-    end note
-```
+*Figure 5: UML state diagram: the life cycle of an alarm*
 
-### 4.5 Database
+### 4.6 Database
 
-```mermaid
-erDiagram
-    EQUIPMENT ||--o{ MEASUREMENT_BATCHES : "sends"
-    EQUIPMENT ||--o{ INCIDENT_RULES : "has"
-    EQUIPMENT ||--o{ MAINTENANCE_WINDOWS : "can be in"
-    INCIDENT_RULES ||--o{ INCIDENTS : "opens"
-    INCIDENTS ||--o{ INCIDENT_EVENTS : "history"
+![Figure 6: Entity-relationship diagram](diagrams/6-database.png)
 
-    EQUIPMENT {
-        text machine_id PK
-        text display_name
-        text equipment_type
-    }
-    MEASUREMENT_BATCHES {
-        uuid id PK
-        text machine_id FK
-        bigint sequence_number
-        jsonb measurements
-    }
-    INCIDENT_RULES {
-        uuid id PK
-        text machine_id FK
-        text metric_key
-        text comparison_operator
-        numeric threshold_value
-        int alarm_delay_seconds
-        numeric deadband
-    }
-    INCIDENTS {
-        uuid id PK
-        uuid rule_id FK
-        text status
-        numeric peak_value
-        timestamp acknowledged_at
-    }
-    INCIDENT_EVENTS {
-        uuid id PK
-        uuid incident_id FK
-        text event_type
-        text actor
-    }
-    MAINTENANCE_WINDOWS {
-        uuid id PK
-        text machine_id FK
-        text reason
-        timestamp ends_at
-    }
-```
+*Figure 6: Entity-relationship diagram (main tables)*
 
 Users, the audit log and notification contacts are separate tables, not linked to machines. Readings are stored as **JSONB**, so a new machine with new values needs no database change. The incident history is **append-only**: nothing is overwritten.
 
@@ -261,6 +178,10 @@ Users, the audit log and notification contacts are separate tables, not linked t
 ## 5. Implementation: the translation layer
 
 This is the heart of the project. Each gateway turns raw machine data into named values.
+
+![Animation: raw machine data translated into named values](images/translation.gif)
+
+*Animation: the real example data of each machine and what the gateway makes of it*
 
 ### 5.1 Blood fridge: Modbus TCP
 
@@ -271,6 +192,10 @@ The fridge keeps its values in numbered **registers** (numbers) and **coils** (o
 | register 0 = `41` | temperature in tenths of a degree | `internalTemperature: 4.1 °C` |
 | coil 0 = `1` | door switch | `doorStatus: OPEN` |
 | coil 2 = `0` | no mains power | `powerSource: BATTERY` |
+
+![Screenshot 2: blood fridge with an active high-temperature alarm](images/fridge.png)
+
+*Screenshot 2: blood fridge with an active high-temperature alarm*
 
 ### 5.2 Freezer: Modbus ASCII (real interface)
 
@@ -295,7 +220,9 @@ The gateway:
 | `0x514` alarm bits (p. 71) | `batteryStatus`, `filterStatus`, `compressorHealth`, `deviceFault` |
 | `0x670` bit 9 (p. 73) | `doorOpen` |
 
-![Freezer page: values read over Modbus ASCII](images/freezer.png)
+![Screenshot 3: freezer page, values read over Modbus ASCII](images/freezer.png)
+
+*Screenshot 3: freezer page, values read over Modbus ASCII*
 
 ### 5.3 Incubator: RS-232 text line (real interface)
 
@@ -305,20 +232,15 @@ The incubator's service manual (GE Giraffe OmniBed, Appendix C) shows one text l
 HYB_1.42,36.4,OPEN,36.8,36.8,36.5,050,N,N,C,70,070,D,L,02043,0000,30,30,000,000,00
 ```
 
-```mermaid
-flowchart LR
-    L["HYB_1.42, 36.4, OPEN, 36.8, …"]
-    L --> A["36.4 (probe 1) → skinTemperature"]
-    L --> C["36.8 (air) → airTemperature"]
-    L --> D["N (mode) → controlMode: AIR"]
-    L --> E["30, 30 → oxygenSetpoint,<br/>oxygenConcentration"]
-    L --> Y["alarm codes → incubatorAlarms"]
-    L --> X["000, 000 → SpO2 and pulse<br/>❌ patient data, dropped"]
-```
+![Figure 7: Data flow diagram](diagrams/7-incubator-data-flow.png)
+
+*Figure 7: Data flow diagram: how the incubator line is translated*
 
 The gateway splits the line at the commas, checks every field (letters, numbers, the closing `00`), picks the right setpoint for the current mode, and **never forwards patient data**.
 
-![Incubator page: values read from the RS-232 line](images/incubator.png)
+![Screenshot 4: incubator page, values read from the RS-232 line](images/incubator.png)
+
+*Screenshot 4: incubator page, values read from the RS-232 line*
 
 ### 5.4 Being honest about what the interface does **not** give
 
@@ -335,8 +257,6 @@ Values that a real interface does not deliver were **removed, not invented**:
 - **Background jobs:** notification and escalation every 2 s, "no data" check every 5 s.
 - **Security:** Argon2id passwords, roles checked on every request, CSRF protection, account lock after 5 wrong passwords, audit log.
 - **Dashboard:** live updates without reloading, a pop-up for every new alarm, trend charts with the alarm limits drawn in.
-
-![Fridge with an active high-temperature alarm](images/fridge.png)
 
 ---
 
@@ -391,9 +311,13 @@ Every alarm was also tested with the whole system running, for example:
 
 All requirements are met. Three machines with **three different real interfaces** are translated into one format, checked against the manufacturers' limits, and shown live.
 
-![Alerts page with the full history](images/alerts.png)
+![Screenshot 5: alerts page with the full history](images/alerts.png)
 
-![Users page with roles](images/users.png)
+*Screenshot 5: alerts page with the full history*
+
+![Screenshot 6: users page with roles](images/users.png)
+
+*Screenshot 6: users page with roles*
 
 ### 7.2 What I learned
 
@@ -412,4 +336,16 @@ All requirements are met. Three machines with **three different real interfaces*
 
 ---
 
-**Sources:** every limit and register is listed with its manual page in [sources.md](sources.md). More detail: [architecture.md](architecture.md), [decisions.md](decisions.md), [tests.md](tests.md).
+## 8. Sources: manufacturer documentation
+
+Every register, field and alarm limit comes from these public manuals. Click to read them.
+
+| Machine | Document | Used for |
+|---|---|---|
+| Blood fridge | [Thermo Scientific TSX Blood Bank Refrigerators, Installation and Operation (327930H01 Rev. J)](https://documents.thermofisher.com/TFS-Assets/LPD/manuals/327930H01_RevJ_English.pdf) | alarm limits, alarm types |
+| Freezer | [Thermo Scientific TSX Ultra-Low Freezers, Installation and Operation (328442H01 Rev. L)](https://documents.thermofisher.com/TFS-Assets/LPD/manuals/TSX%20User%20Manual%20EN_revL%20(current).pdf) | Modbus ASCII protocol and registers (Appendix D), alarm limits |
+| Incubator | [GE Giraffe OmniBed Service Manual (6600-0343-000)](https://usme.com/wp-content/uploads/2022/06/GE_Giraffe_OmniBed_Technical_Manual.pdf) | RS-232 data line (Appendix C, pp. 249–251) |
+| Incubator | [GE Giraffe OmniBed Operator's Manual (6600-0342-011)](https://www.1usedmedicalequipment.com/wp-content/uploads/2019/02/GE-Ohmeda-Giraffe-Infant-Incubator-Operator-Manual.pdf) | alarm limits (pp. 1-11 to 1-16) |
+| Incubator | [Dräger Isolette 8000 plus, Instructions for use (MU25944)](https://www.draeger.com/Content/Documents/Content/isolette-8000-plus-sw-5n-ifu-mu25944-en.pdf) | oxygen alarm limit |
+
+The manuals belong to their manufacturers, so they are linked here, not copied into the repository. Every number used, with its page, is listed in [sources.md](sources.md), together with the standards and guidelines (alarm management, OWASP, blood storage rules).
