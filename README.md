@@ -54,6 +54,8 @@ Every machine keeps its own interface. A small gateway per interface translates 
 
 **→ [Project documentation](docs/project-documentation.md)** ([PDF](docs/project-documentation.pdf)): analysis, UML diagrams, the translation step by step, tests, result.
 
+**→ [Projektdokumentation auf Deutsch](docs/projektdokumentation.md)** ([PDF](docs/projektdokumentation.pdf))
+
 | Document | Content |
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | How the parts fit together |
